@@ -67,8 +67,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // used to say: pruning only deletes the files belonging to rows it
         // deletes itself. Files whose row is already gone are found by
         // HistoryPruner.reapOrphanedImages(), from Settings → Features.
-        Task.detached(priority: .utility) {
-            await HistoryPruner.shared.pruneNow()
+        Task(priority: .utility) {
+            await HistoryPruner.shared.pruneAutomatically()
         }
 
         statusBarController = StatusBarController(clipboardMonitor: clipboardMonitor!)

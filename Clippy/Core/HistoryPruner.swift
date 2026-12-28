@@ -17,62 +17,90 @@ import Foundation
 /// Removes old history items from CoreData (and their on-disk image
 /// files) once per-type user-configured limits are exceeded.
 ///
-/// Concurrency note: this class is intentionally NOT `@MainActor`.
-/// The actual prune work happens inside `NSManagedObjectContext.perform`,
-/// which dispatches to that context's private queue (not the main
-/// thread). If the wrapper method were `@MainActor`, the main
-/// thread would `await` on that background work — a priority
-/// inversion macOS flags as a hang risk ("User-interactive thread
-/// waiting on a lower QoS thread"). Settings reads happen on the
-/// MainActor up-front; the rest is queue-isolated and safe to call
-/// from any context.
+/// Scheduling is main-actor isolated. Counts, fetches, saves and file
+/// deletion all run on the private Core Data queue.
 final class HistoryPruner: @unchecked Sendable {
     static let shared = HistoryPruner()
 
+    struct Limits: Sendable {
+        let textLimit: Int
+        let imageLimit: Int
+        let isEnabled: Bool
+    }
+
     private let persistence: PersistenceController
     private let fileManager = FileManager.default
+    private let imageDirectory: URL?
+    private let idleDelay: Duration
+    private let readLimits: @MainActor () -> Limits
 
-    /// Tracks how many inserts have happened since the last prune.
-    /// Pruning every N inserts (rather than every save) keeps the
-    /// CoreData round-trip cheap on the hot path. Mutated only on
-    /// the main actor via `notifyInsert`.
-    private var insertsSinceLastPrune = 0
+    @MainActor private var insertsSinceLastPrune = 0
+    @MainActor private var pendingPrune: Task<Void, Never>?
     private let pruneEveryNInserts = 25
 
-    private let imageDirectory: URL?
+    // Serialize launch, automatic and manual sweeps. If an item was
+    // edited during a sweep, fail the save instead of winning a conflict
+    // against a user who just locked or pinned it.
+    @MainActor private lazy var pruneContext: NSManagedObjectContext = {
+        let context = persistence.newBackgroundContext()
+        context.mergePolicy = NSErrorMergePolicy
+        return context
+    }()
 
-    init(persistence: PersistenceController = .shared, imageDirectory: URL? = nil) {
+    init(persistence: PersistenceController = .shared, imageDirectory: URL? = nil,
+         idleDelay: Duration = .seconds(10),
+         readLimits: @escaping @MainActor () -> Limits = {
+             let settings = SettingsManager.shared
+             return Limits(textLimit: settings.historyTextLimit,
+                           imageLimit: settings.historyImageLimit,
+                           isEnabled: settings.enableHistoryAutoPrune)
+         }) {
         self.persistence = persistence
         self.imageDirectory = imageDirectory
+        self.idleDelay = idleDelay
+        self.readLimits = readLimits
     }
 
-    /// Called by `ClipboardMonitor` after every successful insert.
-    /// Triggers a prune in two cases:
-    ///   1) Every 25 inserts — amortized cleanup during normal use.
-    ///   2) Caller passes `force: true` — e.g. app launch, manual
-    ///      "Clean now" button, settings change.
+    /// Count committed inserts, even if a single save batched several.
+    /// During a burst sweep every 25 items. Once copying stops, check
+    /// the last partial batch with one cancellable, one-shot delay.
     @MainActor
-    func notifyInsert(force: Bool = false) {
-        insertsSinceLastPrune += 1
-        let shouldPrune = force || insertsSinceLastPrune >= pruneEveryNInserts
-        guard shouldPrune else { return }
-        insertsSinceLastPrune = 0
-        // Snapshot the settings here on the main actor, then hand
-        // them to a detached utility task. The task does its work
-        // on a background CoreData queue — no main-thread hop, no
-        // priority inversion.
-        let limits = readLimitsOnMain()
-        Task.detached(priority: .utility) { [weak self] in
-            _ = await self?.pruneIfNeeded(limits: limits)
+    @discardableResult
+    func notifyInsert(count: Int) -> Task<Void, Never>? {
+        guard count > 0 else { return nil }
+        pendingPrune?.cancel()
+        guard readLimits().isEnabled else {
+            pendingPrune = nil
+            insertsSinceLastPrune = 0
+            return nil
         }
+
+        insertsSinceLastPrune += count
+        let delay = insertsSinceLastPrune >= pruneEveryNInserts ? Duration.zero : idleDelay
+        let task = Task(priority: .utility) { [weak self] in
+            if delay > .zero {
+                do { try await Task.sleep(for: delay) } catch { return }
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.pendingPrune = nil
+            await self.pruneAutomatically()
+        }
+        pendingPrune = task
+        return task
     }
 
-    /// Always runs a prune, ignoring the insert counter. Use from
-    /// the settings UI when the user taps "Clean now" or changes
-    /// the maxHistoryItems value.
+    /// Used on launch and after inserts. Recheck the toggle when a delayed
+    /// job fires so turning off automatic pruning takes effect immediately.
+    @MainActor
+    @discardableResult
+    func pruneAutomatically() async -> PruneResult {
+        await prune(manual: false)
+    }
+
+    /// Only an explicit "Clean now" command bypasses the automatic toggle.
+    @MainActor
     func pruneNow() async -> PruneResult {
-        let limits = await MainActor.run { self.readLimitsOnMain(force: true) }
-        return await pruneIfNeeded(limits: limits)
+        await prune(manual: true)
     }
 
     /// Public read for the settings UI to show a "Current: X items,
@@ -96,126 +124,73 @@ final class HistoryPruner: @unchecked Sendable {
         }
     }
 
-    // MARK: - Settings snapshot
-
-    /// Snapshot of the per-type limits + the auto-prune toggle, read
-    /// on the main actor (where SettingsManager lives) so the rest
-    /// of the pruner can run off-main without touching it.
-    private struct Limits {
-        let textLimit: Int
-        let imageLimit: Int
-        let isEnabled: Bool
-        let forced: Bool
-    }
-
-    @MainActor
-    private func readLimitsOnMain(force: Bool = false) -> Limits {
-        let s = SettingsManager.shared
-        return Limits(
-            textLimit: s.historyTextLimit,
-            imageLimit: s.historyImageLimit,
-            isEnabled: s.enableHistoryAutoPrune,
-            forced: force
-        )
-    }
-
     // MARK: - Implementation
 
-    /// Items that count toward the history cap. The definition lives on
-    /// the entity so bulk deletion elsewhere protects exactly the same
-    /// set — see `ClipboardItemEntity.prunablePredicate`.
     private var historyPredicate: NSPredicate { ClipboardItemEntity.prunablePredicate }
 
-    @discardableResult
-    private func pruneIfNeeded(limits: Limits) async -> PruneResult {
-        guard limits.isEnabled || limits.forced else {
-            return .skippedDisabled
+    @MainActor
+    private func prune(manual: Bool) async -> PruneResult {
+        pendingPrune?.cancel()
+        pendingPrune = nil
+        insertsSinceLastPrune = 0
+        let limits = readLimits()
+        guard manual || limits.isEnabled else { return .skippedDisabled }
+
+        // The view context debounces writes. Protect a freshly locked,
+        // pinned or starred row even while its disk version is still plain.
+        let viewContext = persistence.container.viewContext
+        let pendingIDs = viewContext.updatedObjects.compactMap { object -> UUID? in
+            guard let item = object as? ClipboardItemEntity,
+                  ClipboardItemEntity.protectedPredicate.evaluate(with: item) else { return nil }
+            return item.id
         }
-
-        let textLimit = limits.textLimit
-        let imageLimit = limits.imageLimit
-        let context = persistence.newBackgroundContext()
-
+        let context = pruneContext
         return await context.perform { [self] in
-            // Two independent passes: text and image have their own
-            // caps because images are dramatically larger on disk.
-            // Each pass: fetch newest-first, delete anything past
-            // the cap, capture image paths for disk cleanup.
-            var totalDeleted = 0
-            var imagePathsToDelete: [String] = []
+            defer { context.reset() }
+            var deletedCount = 0
+            var remaining = 0
+            var imagePaths: [String] = []
 
-            // --- Text history ---------------------------------------
             do {
-                let textRequest = NSFetchRequest<ClipboardItemEntity>(entityName: "ClipboardItemEntity")
-                textRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-                    self.historyPredicate,
-                    NSPredicate(format: "contentType == 'text'")
-                ])
-                textRequest.sortDescriptors = [
-                    NSSortDescriptor(keyPath: \ClipboardItemEntity.date, ascending: false)
-                ]
-                let texts = try context.fetch(textRequest)
-                if texts.count > textLimit {
-                    let toDelete = Array(texts.suffix(texts.count - textLimit))
-                    for item in toDelete { context.delete(item) }
-                    totalDeleted += toDelete.count
-                }
-            } catch {
-                return .failed(error)
-            }
+                for (type, limit) in [("text", limits.textLimit), ("image", limits.imageLimit)] {
+                    let request = ClipboardItemEntity.fetchRequest()
+                    var predicates = [
+                        self.historyPredicate,
+                        NSPredicate(format: "contentType == %@", type)
+                    ]
+                    if !pendingIDs.isEmpty {
+                        predicates.append(NSPredicate(format: "NOT (id IN %@)", pendingIDs))
+                    }
+                    request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
+                    // Never materialize the retained history. On a typical
+                    // under-limit pass these two counts are all we need.
+                    let count = try context.count(for: request)
+                    remaining += count
+                    guard count > limit else { continue }
 
-            // --- Image history --------------------------------------
-            do {
-                let imageRequest = NSFetchRequest<ClipboardItemEntity>(entityName: "ClipboardItemEntity")
-                imageRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-                    self.historyPredicate,
-                    NSPredicate(format: "contentType == 'image'")
-                ])
-                imageRequest.sortDescriptors = [
-                    NSSortDescriptor(keyPath: \ClipboardItemEntity.date, ascending: false)
-                ]
-                let images = try context.fetch(imageRequest)
-                if images.count > imageLimit {
-                    let toDelete = Array(images.suffix(images.count - imageLimit))
-                    for item in toDelete {
-                        if let path = item.content, !path.isEmpty {
-                            imagePathsToDelete.append(path)
+                    request.sortDescriptors = [NSSortDescriptor(keyPath: \ClipboardItemEntity.date, ascending: false)]
+                    request.fetchOffset = limit
+                    request.fetchLimit = count - limit
+                    // Only the image rows need values (for their paths).
+                    request.includesPropertyValues = type == "image"
+                    let overflow = try context.fetch(request)
+                    for item in overflow {
+                        if type == "image", let path = item.content, !path.isEmpty {
+                            imagePaths.append(path)
                         }
                         context.delete(item)
                     }
-                    totalDeleted += toDelete.count
+                    remaining -= overflow.count
+                    deletedCount += overflow.count
                 }
-            } catch {
-                return .failed(error)
-            }
-
-            guard totalDeleted > 0 else {
-                let currentCount = (try? context.count(for: {
-                    let r = NSFetchRequest<ClipboardItemEntity>(entityName: "ClipboardItemEntity")
-                    r.predicate = self.historyPredicate
-                    return r
-                }())) ?? 0
-                return .noWorkNeeded(currentCount: currentCount)
-            }
-
-            do {
+                guard deletedCount > 0 else { return .noWorkNeeded(currentCount: remaining) }
                 try context.save()
             } catch {
                 return .failed(error)
             }
 
-            let bytesFreed = self.deleteImageFiles(paths: imagePathsToDelete)
-            let remaining = (try? context.count(for: {
-                let r = NSFetchRequest<ClipboardItemEntity>(entityName: "ClipboardItemEntity")
-                r.predicate = self.historyPredicate
-                return r
-            }())) ?? 0
-
-            return .pruned(
-                deletedCount: totalDeleted,
-                bytesFreed: bytesFreed,
-                remaining: remaining
-            )
+            let freed = self.deleteImageFiles(paths: imagePaths)
+            return .pruned(deletedCount: deletedCount, bytesFreed: freed, remaining: remaining)
         }
     }
 

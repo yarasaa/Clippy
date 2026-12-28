@@ -51,6 +51,12 @@ final class HistoryRegression: XCTestCase {
             context.reset()
             return Set(try context.fetch(ClipboardItemEntity.fetchRequest()).compactMap(\.content))
         }
+
+        func pruner(enabled: Bool = true, delay: Duration = .seconds(10)) -> HistoryPruner {
+            HistoryPruner(persistence: persistence, imageDirectory: directory, idleDelay: delay) {
+                HistoryPruner.Limits(textLimit: 2, imageLimit: 1, isEnabled: enabled)
+            }
+        }
     }
 
     @MainActor
@@ -72,6 +78,104 @@ final class HistoryRegression: XCTestCase {
         try history.context.save()
         history.monitor.clear(tab: .history)
         XCTAssertEqual(try history.savedContents(), ["locked", "pinned", "favourite", "snippet"])
+    }
+
+    @MainActor
+    func testLaunchHonorsDisabledAutoPruneButManualCleanupStillWorks() async throws {
+        let history = try History(test: self)
+        let pruner = history.pruner(enabled: false)
+        for index in 1...3 {
+            history.insert("item \(index)").date = Date(timeIntervalSince1970: Double(index))
+        }
+        try history.context.save()
+        XCTAssertNil(pruner.notifyInsert(count: 25))
+        guard case .skippedDisabled = await pruner.pruneAutomatically() else {
+            return XCTFail("Launch must respect the auto-prune toggle")
+        }
+        XCTAssertEqual(try history.savedContents(), ["item 1", "item 2", "item 3"])
+        guard case .pruned(1, 0, 2) = await pruner.pruneNow() else {
+            return XCTFail("Clean now should delete the oldest item")
+        }
+        XCTAssertEqual(try history.savedContents(), ["item 2", "item 3"])
+    }
+
+    @MainActor
+    func testPruneCountsTextAndImagesSeparatelyAndKeepsProtectedFiles() async throws {
+        let history = try History(test: self)
+        let pruner = history.pruner()
+        history.insert("pinned").isPinned = true
+        history.insert("snippet").keyword = ";demo"
+        history.insert("starred").isFavorite = true
+        history.insert("locked", locked: true)
+        for index in 1...4 {
+            let date = Date(timeIntervalSince1970: Double(index))
+            history.insert("text \(index)").date = date
+            let name = "image\(index).jpg"
+            try history.file(name)
+            history.insert(name, image: true, locked: index == 1).date = date
+        }
+        try history.context.save()
+        guard case .pruned(4, 2, 3) = await pruner.pruneAutomatically() else {
+            return XCTFail("Expected two surplus text rows and two image rows")
+        }
+        XCTAssertEqual(try history.files(), ["image1.jpg", "image4.jpg"])
+        XCTAssertEqual(try history.savedContents(), [
+            "pinned", "snippet", "starred", "locked", "text 3", "text 4", "image1.jpg", "image4.jpg"
+        ])
+        guard case .noWorkNeeded(3) = await pruner.pruneAutomatically() else {
+            return XCTFail("Protected items should not count against either limit")
+        }
+    }
+
+    @MainActor
+    func testPruneRespectsPendingLockBeforeDebouncedSave() async throws {
+        let history = try History(test: self)
+        let pruner = history.pruner()
+        let oldest = history.insert("oldest")
+        oldest.date = Date(timeIntervalSince1970: 0)
+        for index in 1...3 {
+            history.insert("item \(index)").date = Date(timeIntervalSince1970: Double(index))
+        }
+        try history.context.save()
+        oldest.isEncrypted = true
+        guard case .pruned(1, 0, 2) = await pruner.pruneAutomatically() else {
+            return XCTFail("A pending lock must stay outside the cap")
+        }
+        XCTAssertEqual(try history.savedContents(), ["oldest", "item 2", "item 3"])
+    }
+
+    @MainActor
+    func testBatchedInsertsPruneImmediatelyAndIgnoreUpdates() async throws {
+        let history = try History(test: self)
+        let pruner = history.pruner(delay: .seconds(60))
+        for index in 1...24 {
+            history.insert("item \(index)").date = Date(timeIntervalSince1970: Double(index))
+        }
+        try history.context.save()
+        let delayed = try XCTUnwrap(pruner.notifyInsert(count: 24))
+        XCTAssertNil(pruner.notifyInsert(count: 0))
+        XCTAssertFalse(delayed.isCancelled)
+        history.insert("item 25").date = Date(timeIntervalSince1970: 25)
+        try history.context.save()
+        let immediate = try XCTUnwrap(pruner.notifyInsert(count: 1))
+        XCTAssertTrue(delayed.isCancelled)
+        await immediate.value
+        XCTAssertEqual(try history.savedContents(), ["item 24", "item 25"])
+    }
+
+    @MainActor
+    func testShortBurstSchedulesOneIdleCleanup() async throws {
+        let history = try History(test: self)
+        let pruner = history.pruner(delay: .milliseconds(10))
+        for index in 1...3 {
+            history.insert("item \(index)").date = Date(timeIntervalSince1970: Double(index))
+        }
+        try history.context.save()
+        let first = try XCTUnwrap(pruner.notifyInsert(count: 2))
+        let last = try XCTUnwrap(pruner.notifyInsert(count: 1))
+        XCTAssertTrue(first.isCancelled)
+        await last.value
+        XCTAssertEqual(try history.savedContents(), ["item 2", "item 3"])
     }
 
     @MainActor

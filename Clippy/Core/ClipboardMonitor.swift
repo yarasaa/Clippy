@@ -320,12 +320,7 @@ class ClipboardMonitor: ObservableObject {
             runAutoOCRInBackground(itemID: item.id, imagePath: imagePath)
         }
 
-        // Note: the per-type `applyLimits()` (kept below as dead code
-        // for now) was replaced by `HistoryPruner` — it batches across
-        // 25 inserts on a background context AND protects pinned,
-        // starred, snippet, and encrypted items by predicate, which
-        // the old per-type sweep didn't. notifyInsert() is fired by
-        // saveContext() once the row is actually committed.
+        // Notify the pruner only after the insert has reached the store.
         scheduleSave()
     }
 
@@ -1372,14 +1367,12 @@ class ClipboardMonitor: ObservableObject {
     func saveContext() {
         guard viewContext.hasChanges else { return }
 
+        let insertedCount = viewContext.insertedObjects.count
         do {
             try viewContext.save()
             NotificationCenter.default.post(name: .keywordsDidChange, object: nil)
-            // Tell the pruner an insert/update happened. It batches
-            // (every Nth insert) so this is cheap on the hot path —
-            // disk cleanup runs on a background context, not here.
-            if viewContext === PersistenceController.shared.container.viewContext {
-                HistoryPruner.shared.notifyInsert()
+            if insertedCount > 0, viewContext === PersistenceController.shared.container.viewContext {
+                HistoryPruner.shared.notifyInsert(count: insertedCount)
             }
         } catch {
             // A failed save used to be discarded entirely — the user's edit
