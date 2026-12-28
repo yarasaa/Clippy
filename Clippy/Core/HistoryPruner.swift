@@ -18,7 +18,8 @@ import Foundation
 /// files) once per-type user-configured limits are exceeded.
 ///
 /// Scheduling is main-actor isolated. Counts, fetches, saves and file
-/// deletion all run on the private Core Data queue.
+/// deletion run on the private Core Data queue. The main actor waits only
+/// for the final save so an unsaved lock cannot race the deletion.
 final class HistoryPruner: @unchecked Sendable {
     static let shared = HistoryPruner()
 
@@ -38,9 +39,9 @@ final class HistoryPruner: @unchecked Sendable {
     @MainActor private var pendingPrune: Task<Void, Never>?
     private let pruneEveryNInserts = 25
 
-    // Serialize launch, automatic and manual sweeps. If an item was
-    // edited during a sweep, fail the save instead of winning a conflict
-    // against a user who just locked or pinned it.
+    // Keep the private context exclusive through the final main-actor
+    // validation, including when a manual and automatic sweep overlap.
+    @MainActor private var activeSweep: Task<PruneResult, Never>?
     @MainActor private lazy var pruneContext: NSManagedObjectContext = {
         let context = persistence.newBackgroundContext()
         context.mergePolicy = NSErrorMergePolicy
@@ -133,65 +134,101 @@ final class HistoryPruner: @unchecked Sendable {
         pendingPrune?.cancel()
         pendingPrune = nil
         insertsSinceLastPrune = 0
-        let limits = readLimits()
-        guard manual || limits.isEnabled else { return .skippedDisabled }
+        while let activeSweep { _ = await activeSweep.value }
+        let task = Task {
+            defer { self.activeSweep = nil }
+            return await self.runSweep(manual: manual)
+        }
+        activeSweep = task
+        return await task.value
+    }
 
-        // The view context debounces writes. Protect a freshly locked,
-        // pinned or starred row even while its disk version is still plain.
-        let viewContext = persistence.container.viewContext
-        let pendingIDs = viewContext.updatedObjects.compactMap { object -> UUID? in
+    @MainActor
+    private func pendingProtections() -> Set<UUID> {
+        Set(persistence.container.viewContext.updatedObjects.compactMap { object -> UUID? in
             guard let item = object as? ClipboardItemEntity,
                   ClipboardItemEntity.protectedPredicate.evaluate(with: item) else { return nil }
             return item.id
-        }
+        })
+    }
+
+    @MainActor
+    private func runSweep(manual: Bool) async -> PruneResult {
         let context = pruneContext
-        return await context.perform { [self] in
-            defer { context.reset() }
-            var deletedCount = 0
-            var remaining = 0
-            var imagePaths: [String] = []
-
+        while true {
+            let limits = readLimits()
+            guard manual || limits.isEnabled else { return .skippedDisabled }
+            let pendingIDs = pendingProtections()
             do {
-                for (type, limit) in [("text", limits.textLimit), ("image", limits.imageLimit)] {
-                    let request = ClipboardItemEntity.fetchRequest()
-                    var predicates = [
-                        self.historyPredicate,
-                        NSPredicate(format: "contentType == %@", type)
-                    ]
-                    if !pendingIDs.isEmpty {
-                        predicates.append(NSPredicate(format: "NOT (id IN %@)", pendingIDs))
-                    }
-                    request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
-                    // Never materialize the retained history. On a typical
-                    // under-limit pass these two counts are all we need.
-                    let count = try context.count(for: request)
-                    remaining += count
-                    guard count > limit else { continue }
-
-                    request.sortDescriptors = [NSSortDescriptor(keyPath: \ClipboardItemEntity.date, ascending: false)]
-                    request.fetchOffset = limit
-                    request.fetchLimit = count - limit
-                    // Only the image rows need values (for their paths).
-                    request.includesPropertyValues = type == "image"
-                    let overflow = try context.fetch(request)
-                    for item in overflow {
-                        if type == "image", let path = item.content, !path.isEmpty {
-                            imagePaths.append(path)
-                        }
-                        context.delete(item)
-                    }
-                    remaining -= overflow.count
-                    deletedCount += overflow.count
+                let batch = try await context.perform { [self] in
+                    try prepareDeletions(in: context, limits: limits, pendingIDs: pendingIDs)
                 }
-                guard deletedCount > 0 else { return .noWorkNeeded(currentCount: remaining) }
-                try context.save()
+                guard batch.deleted > 0 else { return .noWorkNeeded(currentCount: batch.remaining) }
+
+                // A pin, star, lock or snippet may still be waiting for the
+                // debounced view-context save. Recalculate rather than deleting
+                // a newly protected row or its file. Saved edits are also
+                // guarded by NSErrorMergePolicy on the private context.
+                let latest = readLimits()
+                guard (manual || latest.isEnabled), latest.textLimit == limits.textLimit,
+                      latest.imageLimit == limits.imageLimit, pendingProtections().isSubset(of: pendingIDs) else {
+                    await context.perform { context.reset() }
+                    continue
+                }
+                // Do not suspend between checking the view context and the
+                // commit. Only the private context saves. It never calls back
+                // into the main queue synchronously.
+                try context.performAndWait { try context.save() }
+                let freed = await context.perform { [self] in
+                    context.reset()
+                    return deleteImageFiles(paths: batch.paths)
+                }
+                return .pruned(deletedCount: batch.deleted, bytesFreed: freed, remaining: batch.remaining)
             } catch {
+                await context.perform { context.reset() }
                 return .failed(error)
             }
-
-            let freed = self.deleteImageFiles(paths: imagePaths)
-            return .pruned(deletedCount: deletedCount, bytesFreed: freed, remaining: remaining)
         }
+    }
+
+    private func prepareDeletions(in context: NSManagedObjectContext, limits: Limits, pendingIDs: Set<UUID>)
+        throws -> (deleted: Int, remaining: Int, paths: [String]) {
+        var deletedCount = 0
+        var remaining = 0
+        var imagePaths: [String] = []
+        for (type, limit) in [("text", limits.textLimit), ("image", limits.imageLimit)] {
+            let request = ClipboardItemEntity.fetchRequest()
+            var predicates = [
+                self.historyPredicate,
+                NSPredicate(format: "contentType == %@", type)
+            ]
+            if !pendingIDs.isEmpty {
+                predicates.append(NSPredicate(format: "NOT (id IN %@)", Array(pendingIDs)))
+            }
+            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
+            // Never materialize the retained history. On a typical
+            // under-limit pass these two counts are all we need.
+            let count = try context.count(for: request)
+            remaining += count
+            guard count > limit else { continue }
+
+            request.sortDescriptors = [NSSortDescriptor(keyPath: \ClipboardItemEntity.date, ascending: false)]
+            request.fetchOffset = limit
+            request.fetchLimit = count - limit
+            // Only the image rows need values (for their paths).
+            request.includesPropertyValues = type == "image"
+            let overflow = try context.fetch(request)
+            for item in overflow {
+                if type == "image", let path = item.content, !path.isEmpty {
+                    imagePaths.append(path)
+                }
+                context.delete(item)
+            }
+            remaining -= overflow.count
+            deletedCount += overflow.count
+        }
+        context.processPendingChanges()
+        return (deletedCount, remaining, imagePaths)
     }
 
     /// Delete image files from `Application Support/Clippy/Images/`.

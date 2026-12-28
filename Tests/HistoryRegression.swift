@@ -145,6 +145,40 @@ final class HistoryRegression: XCTestCase {
     }
 
     @MainActor
+    func testProtectionsAddedDuringSweepKeepRowsAndFilesWithoutSavingOtherEdits() async throws {
+        let history = try History(test: self)
+        var rows: [ClipboardItemEntity] = []
+        for index in 1...5 {
+            let name = "image\(index).jpg"
+            try history.file(name)
+            let item = history.insert(name, image: true)
+            item.date = Date(timeIntervalSince1970: Double(index))
+            rows.append(item)
+        }
+        try history.context.save()
+        var reads = 0
+        let pruner = HistoryPruner(persistence: history.persistence, imageDirectory: history.directory) {
+            reads += 1
+            // Change the main context after the initial candidate fetch,
+            // immediately before the background deletions would commit.
+            if reads == 2 {
+                rows[0].isEncrypted = true
+                rows[1].isFavorite = true
+                rows[2].isPinned = true
+                rows[4].title = "Unsaved title"
+            }
+            return HistoryPruner.Limits(textLimit: 2, imageLimit: 1, isEnabled: true)
+        }
+        guard case .pruned(1, 1, 1) = await pruner.pruneAutomatically() else {
+            return XCTFail("Only the oldest unprotected image may be removed")
+        }
+        XCTAssertEqual(rows[4].changedValues()["title"] as? String, "Unsaved title")
+        let kept: Set<String> = ["image1.jpg", "image2.jpg", "image3.jpg", "image5.jpg"]
+        XCTAssertEqual(try history.files(), kept)
+        XCTAssertEqual(try history.savedContents(), kept)
+    }
+
+    @MainActor
     func testBatchedInsertsPruneImmediatelyAndIgnoreUpdates() async throws {
         let history = try History(test: self)
         let pruner = history.pruner(delay: .seconds(60))
