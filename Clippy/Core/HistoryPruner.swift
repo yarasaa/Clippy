@@ -39,8 +39,11 @@ final class HistoryPruner: @unchecked Sendable {
     private var insertsSinceLastPrune = 0
     private let pruneEveryNInserts = 25
 
-    private init(persistence: PersistenceController = .shared) {
+    private let imageDirectory: URL?
+
+    init(persistence: PersistenceController = .shared, imageDirectory: URL? = nil) {
         self.persistence = persistence
+        self.imageDirectory = imageDirectory
     }
 
     /// Called by `ClipboardMonitor` after every successful insert.
@@ -245,7 +248,7 @@ final class HistoryPruner: @unchecked Sendable {
     /// ceiling at all, and the only honest thing to do about that is show
     /// it to the person who created it.
     func storageBreakdown() async -> StorageBreakdown {
-        let orphans = await orphanedImageStats()
+        let orphans = try? await orphanedImages()
         let context = persistence.newBackgroundContext()
         let imagesDir = imagesDirectory()
 
@@ -287,7 +290,7 @@ final class HistoryPruner: @unchecked Sendable {
                 prunableImages:  bucket(and(image, unprotected), images: true),
                 protectedText:   bucket(and(text, protected),    images: false),
                 protectedImages: bucket(and(image, protected),   images: true),
-                orphanFiles:     StorageBreakdown.Bucket(count: orphans.count, bytes: orphans.bytes),
+                orphanFiles:     orphans.map { StorageBreakdown.Bucket(count: $0.count, bytes: $0.reduce(0) { $0 + $1.bytes }) },
                 databaseBytes:   self.databaseBytes()
             )
         }
@@ -384,62 +387,70 @@ final class HistoryPruner: @unchecked Sendable {
     /// and every image row is real work, and a file that looks orphaned
     /// during some future half-finished write should not be deleted out
     /// from under it. This runs when the user asks, from Settings.
-    func reapOrphanedImages() async -> (count: Int, bytesFreed: Int64) {
-        let referenced = await referencedImagePaths()
-        let imagesDir = imagesDirectory()
-        guard let files = try? fileManager.contentsOfDirectory(
-            at: imagesDir,
-            includingPropertiesForKeys: [.fileSizeKey]
-        ) else { return (0, 0) }
-
-        var count = 0
+    func reapOrphanedImages() async throws -> (count: Int, bytesFreed: Int64) {
+        let files = try await orphanedImages()
         var freed: Int64 = 0
-        for file in files where !referenced.contains(file.lastPathComponent) {
-            let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
-            do {
-                try fileManager.removeItem(at: file)
-                count += 1
-                freed += size
-            } catch {
-                NSLog("[Clippy] Could not delete orphaned image \(file.lastPathComponent): \(error.localizedDescription)")
+        for file in files {
+            try fileManager.removeItem(at: file.url)
+            freed += file.bytes
+        }
+        return (files.count, freed)
+    }
+
+    /// Snapshot files first. Newly written images may not have a row yet.
+    /// A failed lookup must propagate before any file can be removed.
+    private func orphanedImages() async throws -> [(url: URL, bytes: Int64)] {
+        try await Self.orphanedImages(in: imagesDirectory(), references: referencedImagePaths)
+    }
+
+    static func orphanedImages(in directory: URL, references: () async throws -> Set<String>) async throws
+        -> [(url: URL, bytes: Int64)] {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: directory.path) else { return [] }
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey, .fileSizeKey]
+        let cutoff = Date().addingTimeInterval(-60)
+        let files = try fileManager.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles
+        )
+
+        let referenced = try await references()
+        return try files.compactMap { file in
+            guard !referenced.contains(file.lastPathComponent) else { return nil }
+            let values = try file.resourceValues(forKeys: keys)
+            guard values.isRegularFile == true,
+                  let modified = values.contentModificationDate, modified < cutoff else { return nil }
+            return (file, Int64(values.fileSize ?? 0))
+        }
+    }
+
+    private func referencedImagePaths() async throws -> Set<String> {
+        // Include unsaved changes on both sides of the store snapshot. An
+        // insert could be saved while the background fetch is running.
+        let viewContext = persistence.container.viewContext
+        func pendingPaths() async -> [String] {
+            await viewContext.perform {
+                viewContext.insertedObjects.union(viewContext.updatedObjects).compactMap { object -> String? in
+                    guard let item = object as? ClipboardItemEntity, item.contentType == "image" else { return nil }
+                    return item.content
+                }
             }
         }
-        return (count, freed)
-    }
-
-    /// How much is sitting in `Images/` that nothing refers to, without
-    /// deleting any of it — so Settings can say whether the button is
-    /// worth pressing.
-    func orphanedImageStats() async -> (count: Int, bytes: Int64) {
-        let referenced = await referencedImagePaths()
-        guard let files = try? fileManager.contentsOfDirectory(
-            at: imagesDirectory(),
-            includingPropertiesForKeys: [.fileSizeKey]
-        ) else { return (0, 0) }
-
-        var count = 0
-        var bytes: Int64 = 0
-        for file in files where !referenced.contains(file.lastPathComponent) {
-            count += 1
-            bytes += (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
-        }
-        return (count, bytes)
-    }
-
-    /// Every image path any row still points at.
-    private func referencedImagePaths() async -> Set<String> {
+        var referenced = Set(await pendingPaths())
         let context = persistence.newBackgroundContext()
-        return await context.perform {
+        let persisted = try await context.perform {
             let request = NSFetchRequest<NSDictionary>(entityName: "ClipboardItemEntity")
             request.predicate = NSPredicate(format: "contentType == 'image'")
             request.resultType = .dictionaryResultType
             request.propertiesToFetch = ["content"]
-            guard let rows = try? context.fetch(request) else { return [] }
-            return Set(rows.compactMap { $0["content"] as? String })
+            return try context.fetch(request).compactMap { $0["content"] as? String }
         }
+        referenced.formUnion(persisted)
+        referenced.formUnion(await pendingPaths())
+        return referenced
     }
 
     private func imagesDirectory() -> URL {
+        if let imageDirectory { return imageDirectory }
         let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         return appSupport.appendingPathComponent("Clippy/Images", isDirectory: true)
     }
@@ -498,7 +509,7 @@ struct StorageBreakdown {
     let protectedImages: Bucket
 
     /// Image files on disk that no row refers to. Pure waste.
-    let orphanFiles: Bucket
+    let orphanFiles: Bucket?
 
     let databaseBytes: Int64
 
@@ -512,7 +523,7 @@ struct StorageBreakdown {
     /// What removing Clippy would actually free: the store plus every
     /// image file, orphans included.
     var totalFormatted: String {
-        let images = prunableImages.bytes + protectedImages.bytes + orphanFiles.bytes
+        let images = prunableImages.bytes + protectedImages.bytes + (orphanFiles?.bytes ?? 0)
         return ByteCountFormatter.string(fromByteCount: databaseBytes + images, countStyle: .file)
     }
 }

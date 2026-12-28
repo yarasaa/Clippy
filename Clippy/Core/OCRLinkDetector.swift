@@ -14,7 +14,7 @@
 
 import Foundation
 
-struct OCRLinks: Equatable {
+nonisolated struct OCRLinks: Equatable {
     var phoneNumbers: [String] = []
     var emails: [String] = []
     var urls: [URL] = []
@@ -44,13 +44,13 @@ struct OCRLinks: Equatable {
     }
 }
 
-struct DateMatch: Hashable {
+nonisolated struct DateMatch: Hashable {
     let snippet: String
     let date: Date
     let duration: TimeInterval
 }
 
-enum OCRLinkDetector {
+nonisolated enum OCRLinkDetector {
     /// Cached detector — initializing NSDataDetector is non-trivial
     /// and the type set never changes, so we only pay it once.
     private static let detector: NSDataDetector? = {
@@ -67,8 +67,9 @@ enum OCRLinkDetector {
     ///   a comment as next Friday — and a calendar badge on a code snippet
     ///   is noise regardless. Links and emails still count: a URL in a
     ///   comment is worth surfacing.
-    static func detect(in text: String, isCode: Bool = false) -> OCRLinks {
-        guard !text.isEmpty, let detector else { return OCRLinks() }
+    static func detect(in source: String, isCode: Bool = false, linkLimit: Int? = nil) -> OCRLinks {
+        guard !source.isEmpty else { return OCRLinks() }
+        let text = linkLimit.map { String(source.prefix($0)) } ?? source
 
         var result = OCRLinks()
         var seenPhones = Set<String>()
@@ -76,8 +77,7 @@ enum OCRLinkDetector {
         var seenURLs = Set<String>()
         var seenAddresses = Set<String>()
 
-        let range = NSRange(text.startIndex..., in: text)
-        let matches = detector.matches(in: text, options: [], range: range)
+        let matches = matches(in: text)
 
         for match in matches {
             switch match.resultType {
@@ -139,9 +139,8 @@ enum OCRLinkDetector {
         // single combined event.
         result.dates = isCode ? [] : collectAndMergeDateMatches(text: text, matches: matches)
 
-        // Sensitive patterns run on the same text afterward so we
-        // have a single OCRLinks struct for all badge types.
-        result.sensitiveHits = SensitiveDataDetector.scan(text)
+        // Limit the expensive link detector on cards, never the privacy check.
+        result.sensitiveHits = SensitiveDataDetector.scan(source)
 
         // Anything that passed a real checksum — a TC kimlik number, a
         // Luhn-valid card, an IBAN — is definitively that thing, and
@@ -157,6 +156,10 @@ enum OCRLinkDetector {
         }
 
         return result
+    }
+
+    static func matches(in text: String) -> [NSTextCheckingResult] {
+        detector?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? []
     }
 
     private static func collectAndMergeDateMatches(text: String,
@@ -257,7 +260,7 @@ enum OCRLinkDetector {
     ///   3. With no phone-ish punctuation at all — no `+`, no parentheses,
     ///      no leading trunk `0`, no separators — a digit blob is just a
     ///      number.
-    private static func isPlausiblePhone(match: NSTextCheckingResult, in text: String) -> Bool {
+    static func isPlausiblePhone(match: NSTextCheckingResult, in text: String) -> Bool {
         let ns = text as NSString
         guard match.range.location != NSNotFound,
               NSMaxRange(match.range) <= ns.length else { return false }

@@ -85,7 +85,8 @@ struct DrawingCanvasView: View {
                 y: (canvasSize.height - scaledImageSize.height) / 2
             )
 
-                for annotation in viewModel.annotations {
+                let annotations = viewModel.annotations
+                for annotation in annotations.filter({ !$0.isRedaction }) + annotations.filter(\.isRedaction) {
                     var displayRect = CGRect(
                         x: annotation.rect.origin.x * scale + imageOffset.x,
                         y: annotation.rect.origin.y * scale + imageOffset.y,
@@ -1407,10 +1408,7 @@ struct DrawingCanvasView: View {
         // stroke-only mode — is a cover you can't trust. Nothing about the
         // annotation is consulted except where it is.
         if annotation.isRedaction {
-            context.fill(
-                Path(roundedRect: rect, cornerRadius: annotation.cornerRadius),
-                with: .color(.black)
-            )
+            context.fill(Path(rect), with: .color(.black))
             return
         }
 

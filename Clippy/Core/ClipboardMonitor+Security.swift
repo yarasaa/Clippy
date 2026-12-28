@@ -26,12 +26,12 @@ extension ClipboardMonitor {
     /// The flag is set *after* sealing succeeds, never before. Setting it
     /// first and hoping is precisely the old bug: a lock drawn over text
     /// that is still readable.
-    func lock(itemID: UUID) -> Result<Void, Error> {
+    func lock(itemID: UUID, editedText: String? = nil) -> Result<Void, Error> {
         guard let entity = findEntity(for: itemID) else { return .success(()) }
         if entity.contentType == "image" { return lockImage(entity) }
 
-        let plaintext = entity.content ?? ""
-        guard !SecureStore.isSealed(plaintext) else {
+        let plaintext = editedText ?? entity.content ?? ""
+        guard editedText != nil || !SecureStore.isSealed(plaintext) else {
             entity.isEncrypted = true
             scheduleSave()
             return .success(())

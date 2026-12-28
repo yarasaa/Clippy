@@ -631,33 +631,26 @@ struct ClippyCard: View {
         }
     }
 
-    /// Computed lazily from `item.extractedText`. NSDataDetector is
-    /// fast (sub-ms) so caching isn't worth it; SwiftUI will only
-    /// recompute when the item's published state changes.
-    /// Cheap key that changes only when the detection-relevant text
-    /// changes, so the `.task` recomputes when (e.g.) an image's OCR
-    /// text arrives, but NOT on every hover/scroll re-render.
-    private var detectionSourceKey: String {
-        let src = item.contentType == "image" ? item.extractedText : item.content
-        return "\(item.id?.uuidString ?? "")-\(src?.count ?? 0)"
+    private struct DetectionSource: Equatable {
+        let text: String?
+        let isCode: Bool
     }
 
-    /// Reads the source string on the main actor, then runs the
-    /// (potentially heavy) NSDataDetector + sensitive-data regexes on
-    /// a background task. Result is published back into `detectedLinks`.
+    private var detectionSourceKey: DetectionSource {
+        let text = item.contentType == "image" ? item.extractedText : item.content
+        return DetectionSource(text: item.isEncrypted ? nil : text, isCode: item.isCode)
+    }
+
     private func recomputeDetectedLinks() async {
-        let source: String? = item.contentType == "image" ? item.extractedText : item.content
-        guard let text = source, !text.isEmpty else {
+        let source = detectionSourceKey
+        guard let text = source.text, !text.isEmpty else {
             detectedLinks = OCRLinks()
             return
         }
-        // Cap input — the first 2K reliably catches a card / IBAN /
-        // phone / URL near the top and keeps the pass fast.
-        let capped = text.count > 2000 ? String(text.prefix(2000)) : text
-        let treatAsCode = item.isCode
         let result = await Task.detached(priority: .utility) {
-            OCRLinkDetector.detect(in: capped, isCode: treatAsCode)
+            OCRLinkDetector.detect(in: text, isCode: source.isCode, linkLimit: 2000)
         }.value
+        guard !Task.isCancelled, detectionSourceKey == source else { return }
         detectedLinks = result
     }
 

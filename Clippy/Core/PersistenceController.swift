@@ -9,7 +9,11 @@
 import CoreData
 
 struct PersistenceController {
+    #if DEBUG
+    static let shared = PersistenceController(inMemory: ClippyApp.isTesting)
+    #else
     static let shared = PersistenceController()
+    #endif
 
     let container: NSPersistentContainer
 
@@ -19,10 +23,20 @@ struct PersistenceController {
         return context
     }
 
+    // All in-memory stores must share the same entity descriptions so
+    // ClipboardItemEntity can resolve its model when several tests run.
+    private static let model: NSManagedObjectModel = {
+        guard let url = Bundle.main.url(forResource: "Clippy", withExtension: "momd"),
+              let model = NSManagedObjectModel(contentsOf: url) else {
+            fatalError("Missing Clippy data model")
+        }
+        return model
+    }()
+
     init(inMemory: Bool = false) {
-        container = NSPersistentContainer(name: "Clippy")
+        container = NSPersistentContainer(name: "Clippy", managedObjectModel: Self.model)
         if inMemory {
-            container.persistentStoreDescriptions.first!.url = URL(fileURLWithPath: "/dev/null")
+            container.persistentStoreDescriptions.first!.type = NSInMemoryStoreType
         }
 
         guard let description = container.persistentStoreDescriptions.first else {

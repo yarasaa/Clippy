@@ -13,11 +13,8 @@ import SwiftUI
 struct TemplateSuggestionSheet: View {
     /// The repeated raw examples that triggered the suggestion.
     let samples: [String]
-    /// The detector skeleton, so we can stop nagging once handled.
-    let skeleton: String
-    /// Close the hosting window (this view is presented as an AppDelegate
-    /// child window, not a SwiftUI sheet, so it can't use `dismiss`).
-    let onClose: () -> Void
+    /// True only when a snippet was successfully created.
+    let onClose: (Bool) -> Void
 
     @EnvironmentObject private var monitor: ClipboardMonitor
     @Environment(\.colorScheme) private var scheme
@@ -26,6 +23,7 @@ struct TemplateSuggestionSheet: View {
     @State private var template: String = ""
     @State private var keyword: String = ""
     @State private var errorMessage: String?
+    @State private var keywordConflict = false
 
     private enum Phase { case loading, ready, error }
 
@@ -102,6 +100,7 @@ struct TemplateSuggestionSheet: View {
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundColor(Ember.tertiaryText(scheme))
                 TextField(";keyword", text: $keyword)
+                    .onChange(of: keyword) { _ in keywordConflict = false }
                     .textFieldStyle(.plain)
                     .font(.system(size: 13, design: .monospaced))
                     .padding(8)
@@ -141,11 +140,15 @@ struct TemplateSuggestionSheet: View {
 
     private var footer: some View {
         HStack {
-            Button("Not now") { dismissAndForget() }
+            Button("Not now") { onClose(false) }
+                .help("Pause all template suggestions for 7 days")
                 .buttonStyle(.plain)
                 .foregroundColor(Ember.secondaryText(scheme))
 
             Spacer()
+            if keywordConflict {
+                Text("Keyword already in use").foregroundStyle(.red)
+            }
 
             Button {
                 save()
@@ -210,15 +213,10 @@ struct TemplateSuggestionSheet: View {
         var kw = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         if !kw.hasPrefix(";") { kw = ";" + kw }
         let body = template.trimmingCharacters(in: .whitespacesAndNewlines)
-        monitor.createTemplateSnippet(keyword: kw, content: body)
-        TemplateDetector.shared.forget(skeleton: skeleton)
-        onClose()
-    }
-
-    private func dismissAndForget() {
-        // Explicit "not now" also silences this pattern so it doesn't
-        // pop again the next time it's copied.
-        TemplateDetector.shared.forget(skeleton: skeleton)
-        onClose()
+        guard monitor.createTemplateSnippet(keyword: kw, content: body) != nil else {
+            keywordConflict = true
+            return
+        }
+        onClose(true)
     }
 }

@@ -526,11 +526,12 @@ private struct StorageBreakdownGroup: View {
 
                 SettingsRow(
                     "Unreferenced image files",
-                    help: breakdown.orphanFiles.isEmpty
-                        ? "None — every file on disk belongs to an item"
-                        : "\(breakdown.orphanFiles.count) file(s), \(breakdown.orphanFiles.formatted) that no item points at"
+                    help: breakdown.orphanFiles.map { bucket in
+                        bucket.isEmpty ? "No unused files older than one minute"
+                            : "\(bucket.count) file(s), \(bucket.formatted) that no item points at"
+                    } ?? "Could not verify file references. Cleanup unavailable."
                 ) {
-                    if !breakdown.orphanFiles.isEmpty {
+                    if breakdown.orphanFiles?.isEmpty == false {
                         Button {
                             reapOrphans()
                         } label: {
@@ -595,11 +596,15 @@ private struct StorageBreakdownGroup: View {
     private func reapOrphans() {
         Task(priority: .utility) {
             isWorking = true
-            let result = await HistoryPruner.shared.reapOrphanedImages()
-            let freed = ByteCountFormatter.string(fromByteCount: result.bytesFreed, countStyle: .file)
-            lastResult = result.count == 0
-                ? "Nothing to delete"
-                : "Deleted \(result.count) file(s), freed \(freed)"
+            do {
+                let result = try await HistoryPruner.shared.reapOrphanedImages()
+                let freed = ByteCountFormatter.string(fromByteCount: result.bytesFreed, countStyle: .file)
+                lastResult = result.count == 0
+                    ? "Nothing to delete"
+                    : "Deleted \(result.count) file(s), freed \(freed)"
+            } catch {
+                lastResult = "Cleanup stopped. \(error.localizedDescription)"
+            }
             await refresh()
             isWorking = false
         }
@@ -829,7 +834,7 @@ struct AISettingsPane: View {
                     }
                     Divider().opacity(0.2)
                     SettingsRow("Suggest templates",
-                                help: "Notices text you copy repeatedly with only the details changed and offers to turn it into a reusable snippet. On-device only") {
+                                help: "Suggests a template after 3 different examples, at most once a day. Dismiss to pause all suggestions for 7 days. On-device only.") {
                         Toggle("", isOn: $settings.enableTemplateDetection).labelsHidden()
                     }
                 }

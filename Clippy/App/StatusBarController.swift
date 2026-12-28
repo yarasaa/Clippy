@@ -48,6 +48,14 @@ class StatusBarController: NSObject, NSPopoverDelegate {
         popover.animates = false
 
         let settings = SettingsManager.shared
+        let detector = TemplateDetector.shared
+        settings.$enableTemplateDetection
+            .filter { !$0 }
+            .sink { [weak clipboardMonitor] _ in
+                clipboardMonitor?.templateSuggestionIDs = []
+                detector.resetCandidates()
+            }
+            .store(in: &cancellables)
         popover.contentSize = NSSize(width: settings.popoverWidth, height: settings.popoverHeight)
 
         // Pre-warm: load the SwiftUI view hierarchy off-screen so the FIRST open
@@ -220,7 +228,15 @@ class StatusBarController: NSObject, NSPopoverDelegate {
         }
     }
 
+    func popoverWillShow(_ notification: Notification) {
+        guard TemplateGenerator.isEligible else { return }
+        clipboardMonitor.templateSuggestionIDs = TemplateDetector.shared.takeSuggestion(
+            resolve: clipboardMonitor.templateSample(for:)
+        ) ?? []
+    }
+
     func popoverDidClose(_ notification: Notification) {
+        clipboardMonitor.templateSuggestionIDs = []
         clipboardMonitor.navigationPath = NavigationPath()
     }
 

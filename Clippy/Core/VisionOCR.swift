@@ -20,7 +20,7 @@ import CoreGraphics
 /// editor's annotations, pixels for anything sampling the bitmap), and
 /// baking one in is how a conversion ends up silently wrong somewhere
 /// else. Use `rect(in:)` and say which space you want.
-struct RecognizedTextBox {
+nonisolated struct RecognizedTextBox {
     let text: String
     let boundingBox: CGRect
     let confidence: Float
@@ -43,7 +43,7 @@ struct RecognizedTextBox {
     }
 }
 
-enum VisionOCR {
+nonisolated enum VisionOCR {
 
     /// Single Vision text-recognition pass. Returns the joined
     /// extracted text, or an empty string on any failure (no

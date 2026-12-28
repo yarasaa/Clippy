@@ -67,10 +67,14 @@ final class AutoTitleService {
     }
 
     private func generateAndStoreTitle(for itemID: UUID) async {
-        // The item is inserted on the view context with a debounced
-        // save — same race auto-OCR has. Retry briefly until the row
-        // is on disk.
-        guard let source = await fetchSourceText(itemID: itemID) else { return }
+        // Use the same context as capture, OCR and locking. The source may
+        // already be visible there while a debounced save is still pending.
+        let context = PersistenceController.shared.container.viewContext
+        let request = NSFetchRequest<ClipboardItemEntity>(entityName: "ClipboardItemEntity")
+        request.predicate = NSPredicate(format: "id == %@", itemID as CVarArg)
+        request.fetchLimit = 1
+        guard let item = (try? context.fetch(request))?.first,
+              let source = Self.sourceText(for: item) else { return }
 
         let capped = String(source.prefix(1_500))
         guard let raw = try? await AIService.shared.process(text: capped, action: .autoTitle) else {
@@ -79,61 +83,25 @@ final class AutoTitleService {
         let title = Self.sanitize(raw)
         guard !title.isEmpty else { return }
 
-        let bgContext = PersistenceController.shared.newBackgroundContext()
-        await bgContext.perform {
-            let fetch = NSFetchRequest<ClipboardItemEntity>(entityName: "ClipboardItemEntity")
-            fetch.predicate = NSPredicate(format: "id == %@", itemID as CVarArg)
-            fetch.fetchLimit = 1
-            guard let entity = (try? bgContext.fetch(fetch))?.first else { return }
-            // Re-check protections at write time: the user may have
-            // set a title, encrypted, or snippet-ified the item while
-            // the model was thinking.
-            guard (entity.title ?? "").isEmpty,
-                  (entity.autoTitle ?? "").isEmpty,
-                  !entity.isEncrypted,
-                  (entity.keyword ?? "").isEmpty else { return }
-            entity.autoTitle = title
-            try? bgContext.save()
+        guard Self.sourceText(for: item) == source else { return }
+        item.autoTitle = title
+        do {
+            try context.save()
+        } catch {
+            item.autoTitle = nil
+            NSLog("[Clippy] Could not save auto-title: \(error.localizedDescription)")
         }
     }
 
-    /// Fetches the AI-input text for the item (content for text items,
-    /// OCR text for images), retrying while the debounced main-context
-    /// save catches up. Returns nil when the item is ineligible.
-    private func fetchSourceText(itemID: UUID) async -> String? {
-        let backoffsMs: [UInt64] = [0, 150, 400, 800]
-        for delayMs in backoffsMs {
-            if delayMs > 0 {
-                try? await Task.sleep(nanoseconds: delayMs * 1_000_000)
-            }
-            let bgContext = PersistenceController.shared.newBackgroundContext()
-            let result: String?? = await bgContext.perform {
-                let fetch = NSFetchRequest<ClipboardItemEntity>(entityName: "ClipboardItemEntity")
-                fetch.predicate = NSPredicate(format: "id == %@", itemID as CVarArg)
-                fetch.fetchLimit = 1
-                guard let entity = (try? bgContext.fetch(fetch))?.first else {
-                    return .none          // not on disk yet → retry
-                }
-                guard (entity.title ?? "").isEmpty,
-                      (entity.autoTitle ?? "").isEmpty,
-                      !entity.isEncrypted,
-                      (entity.keyword ?? "").isEmpty else {
-                    return .some(nil)     // found but ineligible → stop
-                }
-                if entity.contentType == "text",
-                   let text = entity.content, text.count >= Self.minTextLength {
-                    return .some(text)
-                }
-                if entity.contentType == "image",
-                   let ocr = entity.extractedText, ocr.count >= Self.minOCRLength {
-                    return .some(ocr)
-                }
-                return .some(nil)         // too short → stop
-            }
-            switch result {
-            case .none: continue          // retry — row not visible yet
-            case .some(let text): return text
-            }
+    static func sourceText(for item: ClipboardItemEntity) -> String? {
+        guard item.managedObjectContext != nil, !item.isDeleted, !item.isEncrypted,
+              (item.title ?? "").isEmpty, (item.autoTitle ?? "").isEmpty,
+              (item.keyword ?? "").isEmpty else { return nil }
+        if item.contentType == "text", let text = item.content, text.count >= minTextLength {
+            return text
+        }
+        if item.contentType == "image", let ocr = item.extractedText, ocr.count >= minOCRLength {
+            return ocr
         }
         return nil
     }

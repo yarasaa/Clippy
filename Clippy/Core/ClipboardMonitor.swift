@@ -29,6 +29,14 @@ enum ImageOrientation {
 
 @MainActor
 class ClipboardMonitor: ObservableObject {
+    @Published var templateSuggestionIDs: [UUID] = []
+
+    func templateSample(for id: UUID) -> String? {
+        guard let item = findEntity(for: id), !item.isDeleted, !item.isEncrypted,
+              !item.isCode, item.contentType == "text", item.keyword?.isEmpty != false else { return nil }
+        return item.content
+    }
+
     @Published var navigationPath = NavigationPath()
     @Published var selectedItemIDs: [UUID] = []
     weak var appDelegate: AppDelegate?
@@ -79,10 +87,14 @@ class ClipboardMonitor: ObservableObject {
 
     /// Not private: ClipboardMonitor+Security is a separate file and
     /// needs the same context, so its edits land in the same save.
-    let viewContext = PersistenceController.shared.container.viewContext
+    let viewContext: NSManagedObjectContext
+    private let imageDirectory: URL?
 
-    init() {
-        self.changeCount = NSPasteboard.general.changeCount
+    init(viewContext: NSManagedObjectContext? = nil,
+         imageDirectory: URL? = nil, changeCount: Int = NSPasteboard.general.changeCount) {
+        self.viewContext = viewContext ?? PersistenceController.shared.container.viewContext
+        self.imageDirectory = imageDirectory
+        self.changeCount = changeCount
     }
 
     func startMonitoring(interval: TimeInterval = 0.5) {
@@ -118,13 +130,21 @@ class ClipboardMonitor: ObservableObject {
         startMonitoring(interval: interval)
     }
 
+    static func shouldIgnorePasteboard(_ types: [NSPasteboard.PasteboardType]) -> Bool {
+        types.contains { type in
+            type == PasteManager.pasteFromClippyType ||
+            type.rawValue == "org.nspasteboard.ConcealedType" ||
+            type.rawValue == "org.nspasteboard.TransientType"
+        }
+    }
+
     @discardableResult
     private func checkClipboard() async -> Bool {
         let pb = NSPasteboard.general
         if pb.changeCount != changeCount {
             changeCount = pb.changeCount
 
-            if pb.types?.contains(PasteManager.pasteFromClippyType) == true {
+            if Self.shouldIgnorePasteboard(pb.types ?? []) {
                 return true
             }
 
@@ -214,7 +234,7 @@ class ClipboardMonitor: ObservableObject {
     }
 
     func recognizeText(for item: ClipboardItemEntity) async {
-        guard item.contentType == "image",
+        guard !item.isEncrypted, item.contentType == "image",
               let imagePath = item.content,
               let image = loadImage(from: imagePath) else {
             return
@@ -288,16 +308,15 @@ class ClipboardMonitor: ObservableObject {
             if text.count >= AutoTitleService.minTextLength {
                 AutoTitleService.shared.requestTitle(for: item.id)
             }
-            // Track repeated text *shapes* so we can suggest a reusable
-            // template. Cheap, synchronous, self-gates on the setting.
-            TemplateDetector.shared.observe(text, isCode: item.isCode)
+            if !item.isEncrypted, !item.isCode, TemplateGenerator.isEligible {
+                TemplateDetector.shared.observe(text, id: item.id)
+            }
         case .image(let imagePath):
             newItemEntity.contentType = "image"
             newItemEntity.content = imagePath
             // Kick off OCR in the background so the screenshot
             // becomes searchable by its visible text. Never blocks
-            // the capture path; result is written back via a
-            // background context once Vision finishes.
+            // the capture path. Only write back if it's still the same image.
             runAutoOCRInBackground(itemID: item.id, imagePath: imagePath)
         }
 
@@ -380,9 +399,6 @@ class ClipboardMonitor: ObservableObject {
     ///     the capture hot path. OCR can take 100–500ms depending on
     ///     image size; the user sees the new item appear instantly
     ///     and the searchable text shows up shortly after.
-    ///   - Uses a background CoreData context. `viewContext` has
-    ///     `automaticallyMergesChangesFromParent = true`, so the
-    ///     update propagates to the UI without us touching it.
     ///   - Silent on failure. OCR is bonus value — if Vision can't
     ///     read the image (low contrast, no text), the item is still
     ///     saved fine, just without searchable text.
@@ -425,10 +441,9 @@ class ClipboardMonitor: ObservableObject {
                 ? nil
                 : Self.detectDominantLanguage(in: extractedText)
 
-            await Self.persistExtractedText(extractedText,
-                                            promoteToCode: promoteToCode,
-                                            language: detectedLanguage,
-                                            forItemID: itemID)
+            await self.persistExtractedText(extractedText, promoteToCode: promoteToCode,
+                                            language: detectedLanguage, forItemID: itemID,
+                                            imagePath: imagePath)
         }
     }
 
@@ -456,57 +471,18 @@ class ClipboardMonitor: ObservableObject {
         return language.rawValue
     }
 
-    /// Retries a background fetch up to a few times so we don't lose
-    /// OCR results when the main context's debounced save lags
-    /// behind Vision's ~300ms finish. By the 2nd or 3rd attempt the
-    /// row is on disk and the background context can find it.
-    nonisolated private static func persistExtractedText(_ text: String,
-                                                         promoteToCode: Bool = false,
-                                                         language: String? = nil,
-                                                         forItemID itemID: UUID) async {
-        let backoffsMs: [UInt64] = [0, 100, 250, 500, 1000]
-
-        for delayMs in backoffsMs {
-            if delayMs > 0 {
-                try? await Task.sleep(nanoseconds: delayMs * 1_000_000)
-            }
-
-            let bgContext = await PersistenceController.shared.newBackgroundContext()
-            let saved: Bool = await withCheckedContinuation { continuation in
-                bgContext.perform {
-                    let fetch = NSFetchRequest<ClipboardItemEntity>(entityName: "ClipboardItemEntity")
-                    fetch.predicate = NSPredicate(format: "id == %@", itemID as CVarArg)
-                    fetch.fetchLimit = 1
-                    guard let entity = (try? bgContext.fetch(fetch))?.first else {
-                        continuation.resume(returning: false)
-                        return
-                    }
-                    entity.extractedText = text
-                    // Promotion only — never demote, since the user
-                    // may have explicitly classified this item.
-                    if promoteToCode { entity.isCode = true }
-                    if let language { entity.detectedLanguage = language }
-                    do {
-                        try bgContext.save()
-                        continuation.resume(returning: true)
-                    } catch {
-                        continuation.resume(returning: false)
-                    }
-                }
-            }
-
-            if saved {
-                // OCR text is now persisted — if it's substantial,
-                // queue an AI title so the screenshot card gets a
-                // scannable name ("AWS IAM Policy Error" instead of
-                // just dimensions). Service self-gates on settings.
-                if text.count >= AutoTitleService.minOCRLength {
-                    await MainActor.run {
-                        AutoTitleService.shared.requestTitle(for: itemID)
-                    }
-                }
-                return
-            }
+    /// Check and apply on the same context as lock/delete, including pending
+    /// changes that the debounced save hasn't written to disk yet.
+    func persistExtractedText(_ text: String, promoteToCode: Bool, language: String?,
+                              forItemID itemID: UUID, imagePath: String) {
+        guard let item = findEntity(for: itemID), !item.isDeleted, !item.isEncrypted,
+              item.contentType == "image", item.content == imagePath else { return }
+        item.extractedText = text
+        if promoteToCode { item.isCode = true }
+        if let language { item.detectedLanguage = language }
+        scheduleSave()
+        if text.count >= AutoTitleService.minOCRLength {
+            AutoTitleService.shared.requestTitle(for: itemID)
         }
     }
 
@@ -836,36 +812,20 @@ class ClipboardMonitor: ObservableObject {
     }
 
     func clear(tab: ContentView.Tab) {
-        var predicates: [NSPredicate] = []
+        var predicates = [ClipboardItemEntity.prunablePredicate]
 
         switch tab {
         case .history:
-            predicates.append(NSPredicate(format: "(keyword == nil OR keyword == '')"))
-            predicates.append(NSPredicate(format: "isFavorite == NO"))
-            // Keep pinned items — a "clear" shouldn't wipe things the
-            // user explicitly pinned to the top (issue #9).
-            predicates.append(NSPredicate(format: "isPinned == NO"))
             predicates.append(NSPredicate(format: "contentType == 'text'"))
             if SettingsManager.shared.showCodeTab {
                 predicates.append(NSPredicate(format: "isCode == NO"))
             }
         case .code:
-            predicates.append(NSPredicate(format: "(keyword == nil OR keyword == '')"))
-            predicates.append(NSPredicate(format: "isFavorite == NO"))
-            predicates.append(NSPredicate(format: "isPinned == NO"))
             predicates.append(NSPredicate(format: "isCode == YES"))
         case .images:
-            predicates.append(NSPredicate(format: "(keyword == nil OR keyword == '')"))
-            predicates.append(NSPredicate(format: "isFavorite == NO"))
-            predicates.append(NSPredicate(format: "isPinned == NO"))
             predicates.append(NSPredicate(format: "contentType == 'image'"))
-            let imagesFetchRequest: NSFetchRequest<ClipboardItemEntity> = ClipboardItemEntity.fetchRequest()
-            imagesFetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
-            if let imagesToRemove = try? viewContext.fetch(imagesFetchRequest) {
-                imagesToRemove.forEach { deleteImageFile(for: $0) }
-            }
         case .snippets:
-            predicates.append(NSPredicate(format: "keyword != nil AND keyword != ''"))
+            predicates = [NSPredicate(format: "keyword != nil AND keyword != '' AND isEncrypted == NO")]
 
         case .favorites:
             let favFetchRequest: NSFetchRequest<ClipboardItemEntity> = ClipboardItemEntity.fetchRequest()
@@ -883,6 +843,7 @@ class ClipboardMonitor: ObservableObject {
         do {
             let itemsToDelete = try viewContext.fetch(fetchRequestToDelete)
             for item in itemsToDelete {
+                if item.contentType == "image" { deleteImageFile(for: item) }
                 viewContext.delete(item)
             }
         } catch {
@@ -1369,7 +1330,9 @@ class ClipboardMonitor: ObservableObject {
 
         return score >= 4.5
     }
-     func getImagesDirectory() -> URL? {
+
+    func getImagesDirectory() -> URL? {
+        if let imageDirectory { return imageDirectory }
         guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
             return nil
         }
@@ -1415,7 +1378,9 @@ class ClipboardMonitor: ObservableObject {
             // Tell the pruner an insert/update happened. It batches
             // (every Nth insert) so this is cheap on the hot path —
             // disk cleanup runs on a background context, not here.
-            HistoryPruner.shared.notifyInsert()
+            if viewContext === PersistenceController.shared.container.viewContext {
+                HistoryPruner.shared.notifyInsert()
+            }
         } catch {
             // A failed save used to be discarded entirely — the user's edit
             // was gone with no trace. The merge policy set on viewContext

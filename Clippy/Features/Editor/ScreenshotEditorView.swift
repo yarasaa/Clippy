@@ -63,13 +63,18 @@ struct ScreenshotEditorView: View {
     /// corner under the cursor exactly where the cursor is.
     @State private var textEditDragOrigin: CGRect?
 
-    /// Things in the picture that probably shouldn't be shared, and where.
-    ///
-    /// Populated in the background after the editor opens. Nothing is drawn
-    /// or changed from this — it only feeds the count on the redact control,
-    /// so the image is exactly as it was until the user acts.
-    @State private var sensitiveFindings: [SensitiveFinding] = []
-    @State private var hasScannedForSensitive = false
+    @State private var scannedImage: NSImage?
+    @State private var scanResult: Result<[SensitiveFinding], Error>?
+    @State private var pendingExport: (() -> Void)?
+
+    /// A cover only counts while it still covers the entire finding.
+    /// Undo, deletion, moving and resizing all update this automatically.
+    private var sensitiveFindings: [SensitiveFinding] {
+        guard scannedImage === image, case .success(let findings) = scanResult else { return [] }
+        let covers = viewModel.annotations.filter(\.isRedaction).map(displayRect)
+        return SensitiveScanner.uncovered(findings, by: covers)
+    }
+
     /// Proposals are only on screen while the user is looking at them.
     /// Nothing is drawn into the image from this — accepting one is what
     /// creates an annotation.
@@ -220,7 +225,7 @@ struct ScreenshotEditorView: View {
                 onClearAll: { clearAllAnnotations() },
                 onSave: { confirmingSensitive { saveImage() } },
                 onSaveToClippy: { confirmingSensitive { saveToClippy() } },
-                onPerformOCR: { performOCR() },
+                onPerformOCR: { confirmingSensitive { performOCR() } },
                 onCopyImage: { confirmingSensitive { startImageDrag() } },
                 onClose: {
                     cleanupResources()
@@ -797,11 +802,18 @@ struct ScreenshotEditorView: View {
         }
         .cursor(currentCursor)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // On the editor itself, not on some panel inside it. This was
-        // attached to the expand-canvas popover's `onAppear`, which only
-        // fires if you open that panel — so the scan never ran in normal
-        // use and the badge never appeared.
-        .onAppear { scanForSensitiveContent() }
+        .disabled(pendingExport != nil)
+        .overlay {
+            if pendingExport != nil {
+                VStack {
+                    ProgressView("Checking for sensitive information…")
+                    Button("Cancel") { pendingExport = nil }
+                }
+                .padding()
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            }
+        }
+        .task(id: ObjectIdentifier(image)) { await scanForSensitiveContent() }
     }
 
     private var currentCursor: NSCursor {
@@ -818,32 +830,18 @@ struct ScreenshotEditorView: View {
 
     // MARK: - Annotation Drawing (for renderFinalImage)
 
+    private func displayRect(_ annotation: Annotation) -> CGRect {
+        guard annotation.id == movingAnnotationID else { return annotation.rect }
+        return annotation.rect.offsetBy(dx: dragOffset.width, dy: dragOffset.height)
+    }
+
     private func drawAnnotations(context: inout GraphicsContext, canvasSize: CGSize) {
-        for annotation in viewModel.annotations {
-            var currentRect = annotation.rect
-            if annotation.id == movingAnnotationID {
-                currentRect = currentRect.offsetBy(dx: dragOffset.width, dy: dragOffset.height)
-                context.addFilter(.shadow(color: .black.opacity(0.5), radius: 5))
-            }
-            drawSingleAnnotation(annotation, rect: currentRect, in: &context, canvasSize: canvasSize, nsImage: image)
+        for annotation in viewModel.annotations where !annotation.isRedaction {
+            drawSingleAnnotation(annotation, rect: displayRect(annotation), in: &context, canvasSize: canvasSize, nsImage: image)
         }
     }
 
     private func drawSingleAnnotation(_ annotation: Annotation, rect: CGRect, in context: inout GraphicsContext, canvasSize: CGSize, nsImage: NSImage? = nil) {
-        // Redaction short-circuits everything.
-        //
-        // Placed before the tool switch on purpose: a cover that any later
-        // branch could soften — through opacity, fill mode, gradient, a
-        // stroke-only mode — is a cover you can't trust. Nothing about the
-        // annotation is consulted except where it is.
-        if annotation.isRedaction {
-            context.fill(
-                Path(roundedRect: rect, cornerRadius: annotation.cornerRadius),
-                with: .color(.black)
-            )
-            return
-        }
-
         let opacity = annotation.opacity
         let dashed = annotation.dashedStroke
 
@@ -1200,27 +1198,44 @@ struct ScreenshotEditorView: View {
 
     // MARK: - Rendering & Export
 
-    private func renderFinalImage() -> NSImage {
-        return autoreleasepool {
-            let annotationsView = ZStack {
-                Image(nsImage: image)
-                    .resizable()
-
-                Canvas { context, size in
-                    drawAnnotations(context: &context, canvasSize: size)
+    /// Draw opaque covers last so no effect that samples the original image
+    /// can paint over a redaction. OCR and every export use this same result.
+    @MainActor
+    static func renderAnnotations(image: NSImage, covers: [CGRect],
+                                  draw: @escaping (inout GraphicsContext, CGSize) -> Void) -> NSImage? {
+        let size = image.size
+        guard size.width > 0, size.height > 0 else { return nil }
+        let content = ZStack {
+            Image(nsImage: image).resizable()
+            Canvas { context, size in
+                draw(&context, size)
+            }
+            Canvas { context, _ in
+                for rect in covers {
+                    context.fill(Path(rect), with: .color(.black))
                 }
             }
-            .frame(width: image.size.width, height: image.size.height)
-            .clipped()
+        }
+        .frame(width: size.width, height: size.height)
+        .clipped()
 
-            let renderer = ImageRenderer(content: annotationsView)
-            renderer.scale = NSScreen.main?.backingScaleFactor ?? 2.0
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = NSScreen.main?.backingScaleFactor ?? 2.0
+        return renderer.nsImage
+    }
 
-            guard let annotatedImage = renderer.nsImage else {
-                return image
+    private func renderFinalImage() -> NSImage? {
+        autoreleasepool {
+            let covers = viewModel.annotations.filter(\.isRedaction).map(displayRect)
+            guard let annotated = Self.renderAnnotations(image: image, covers: covers, draw: drawAnnotations) else {
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = "Couldn't render the edited image"
+                alert.informativeText = "The operation stopped to keep any covered information private."
+                alert.runModal()
+                return nil
             }
-
-            return createFinalImageWithBackdrop(annotatedImage: annotatedImage)
+            return createFinalImageWithBackdrop(annotatedImage: annotated)
         }
     }
 
@@ -1463,13 +1478,16 @@ struct ScreenshotEditorView: View {
 
         let imageHeight = image.size.height
 
-        for annotation in viewModel.annotations where annotation.tool != .spotlight {
+        for annotation in viewModel.annotations where annotation.tool != .spotlight && !annotation.isRedaction {
             drawAnnotation(annotation, imageHeight: imageHeight)
         }
 
         let spotlights = viewModel.annotations.filter { $0.tool == .spotlight }
         if !spotlights.isEmpty {
             drawSpotlightsOverlay(spotlights, imageHeight: imageHeight)
+        }
+        for cover in viewModel.annotations where cover.isRedaction {
+            drawAnnotation(cover, imageHeight: imageHeight)
         }
 
         newImage.unlockFocus()
@@ -1507,7 +1525,7 @@ struct ScreenshotEditorView: View {
         if a.isRedaction {
             NSColor.black.setFill()
             let flipped = flipRect(a.rect)
-            NSBezierPath(roundedRect: flipped, xRadius: a.cornerRadius, yRadius: a.cornerRadius).fill()
+            NSBezierPath(rect: flipped).fill()
             return
         }
 
@@ -2103,7 +2121,7 @@ struct ScreenshotEditorView: View {
 
     private func saveImage() {
         autoreleasepool {
-            let finalImage = renderFinalImage()
+            guard let finalImage = renderFinalImage() else { return }
 
             let savePanel = NSSavePanel()
             savePanel.canCreateDirectories = true
@@ -2175,7 +2193,7 @@ struct ScreenshotEditorView: View {
     /// visible, and leaving the editor sitting open on top of the very thing
     /// you just pinned would defeat that.
     private func pinToScreen() {
-        let finalImage = renderFinalImage()
+        guard let finalImage = renderFinalImage() else { return }
         PinnedImageController.shared.pin(image: finalImage)
         cleanupResources()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
@@ -2184,7 +2202,7 @@ struct ScreenshotEditorView: View {
     }
 
     private func shareImage() {
-        let finalImage = renderFinalImage()
+        guard let finalImage = renderFinalImage() else { return }
         guard let window = NSApp.keyWindow,
               let contentView = window.contentView else { return }
 
@@ -2200,10 +2218,8 @@ struct ScreenshotEditorView: View {
     }
 
     private func saveToClippy() {
-        autoreleasepool {
-            let finalImage = renderFinalImage()
-            clipboardMonitor.addImageToHistory(image: finalImage)
-        }
+        guard let finalImage = renderFinalImage() else { return }
+        clipboardMonitor.addImageToHistory(image: finalImage)
 
         cleanupResources()
 
@@ -2215,44 +2231,21 @@ struct ScreenshotEditorView: View {
     // MARK: - OCR
 
     private func performOCR() {
-        guard !isPerformingOCR else { return }
+        guard !isPerformingOCR, let cgImage = renderFinalImage()?.storageCGImage else { return }
         isPerformingOCR = true
-
-        guard let cgImage = autoreleasepool(invoking: {
-            image.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        }) else {
+        let snapshot = image
+        let hint = settings.appLanguage
+        Task {
+            let recognizedText = await Task.detached(priority: .userInitiated) {
+                VisionOCR.recognizeText(in: cgImage, primaryHint: hint)
+            }.value
             isPerformingOCR = false
-            return
-        }
-
-        let request = VNRecognizeTextRequest { (request, error) in
-            guard let observations = request.results as? [VNRecognizedTextObservation], error == nil else {
-                DispatchQueue.main.async { self.isPerformingOCR = false }
-                return
-            }
-
-            let recognizedText = observations.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
-
+            guard snapshot === image, !recognizedText.isEmpty else { return }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(recognizedText, forType: .string)
-
-            DispatchQueue.main.async {
-                self.ocrButtonIcon = "checkmark"
-                self.isPerformingOCR = false
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                    self.ocrButtonIcon = "text.viewfinder"
-                }
-            }
-        }
-
-        DispatchQueue.global(qos: .userInitiated).async {
-            autoreleasepool {
-                do {
-                    try VNImageRequestHandler(cgImage: cgImage, options: [:]).perform([request])
-                } catch {
-                    DispatchQueue.main.async { self.isPerformingOCR = false }
-                }
-            }
+            ocrButtonIcon = "checkmark"
+            try? await Task.sleep(for: .seconds(1.5))
+            ocrButtonIcon = "text.viewfinder"
         }
     }
 
@@ -2562,7 +2555,7 @@ struct ScreenshotEditorView: View {
     }
 
     private func startImageDrag() {
-        let finalImage = renderFinalImage()
+        guard let finalImage = renderFinalImage() else { return }
 
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
@@ -2875,10 +2868,22 @@ struct ScreenshotEditorView: View {
     /// file is written prevents nothing; by then the thing you were being
     /// warned about has already been shared.
     private func confirmingSensitive(_ proceed: @escaping () -> Void) {
-        guard settings.warnBeforeSharingSensitive, !sensitiveFindings.isEmpty else {
-            proceed()
+        guard settings.warnBeforeSharingSensitive else { return proceed() }
+        guard scannedImage === image, let scanResult else {
+            pendingExport = proceed
             return
         }
+        if case .failure = scanResult {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Couldn't check the image for sensitive information"
+            alert.informativeText = "Review the image yourself before continuing."
+            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: "Continue without scan")
+            if alert.runModal() == .alertSecondButtonReturn { proceed() }
+            return
+        }
+        guard !sensitiveFindings.isEmpty else { return proceed() }
 
         let kinds = Set(sensitiveFindings.map(\.kind.label)).sorted().joined(separator: ", ")
         let alert = NSAlert()
@@ -2900,13 +2905,11 @@ struct ScreenshotEditorView: View {
     /// Turn one proposal into an actual cover.
     private func acceptRedaction(_ finding: SensitiveFinding) {
         addRedactions(for: [finding])
-        sensitiveFindings.removeAll { $0.id == finding.id }
         if sensitiveFindings.isEmpty { showingRedactionProposals = false }
     }
 
     private func acceptAllRedactions() {
         addRedactions(for: sensitiveFindings)
-        sensitiveFindings.removeAll()
         showingRedactionProposals = false
     }
 
@@ -2931,23 +2934,33 @@ struct ScreenshotEditorView: View {
         }
     }
 
-    /// Look for leaked emails, phone numbers, cards, IBANs and keys.
-    ///
-    /// Off the main actor and a beat after the window appears: Vision costs
-    /// real time on a full-screen capture, and an editor that stutters on
-    /// open to run a check nobody asked for would be a bad trade. Runs once
-    /// per editor session.
-    private func scanForSensitiveContent() {
-        guard !hasScannedForSensitive else { return }
-        hasScannedForSensitive = true
-
+    /// A crop, rotation or other image replacement invalidates the old coordinates.
+    private func scanForSensitiveContent() async {
         let snapshot = image
+        let size = snapshot.size
         let hint = settings.appLanguage
-
-        Task.detached(priority: .utility) {
-            try? await Task.sleep(for: .milliseconds(600))
-            let found = await MainActor.run { SensitiveScanner.scan(image: snapshot, primaryHint: hint) }
-            await MainActor.run { sensitiveFindings = found }
+        showingRedactionProposals = false
+        scanResult = nil
+        scannedImage = nil
+        let result: Result<[SensitiveFinding], Error>
+        if let cgImage = snapshot.storageCGImage {
+            let scan = Task.detached(priority: .utility) {
+                try SensitiveScanner.scan(cgImage: cgImage, size: size, primaryHint: hint)
+            }
+            result = await withTaskCancellationHandler {
+                await scan.result
+            } onCancel: {
+                scan.cancel()
+            }
+        } else {
+            result = .failure(SensitiveScanner.ScanError.missingResults)
+        }
+        guard !Task.isCancelled, snapshot === image else { return }
+        scannedImage = snapshot
+        scanResult = result
+        if let proceed = pendingExport {
+            pendingExport = nil
+            confirmingSensitive(proceed)
         }
     }
 
@@ -3017,6 +3030,9 @@ struct ScreenshotEditorView: View {
 
 extension ScreenshotEditorView {
     private func cleanupResources() {
+        pendingExport = nil
+        scannedImage = nil
+        scanResult = nil
         // Remove event monitors
         if let monitor = scrollWheelMonitor {
             NSEvent.removeMonitor(monitor)

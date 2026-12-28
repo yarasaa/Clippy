@@ -28,12 +28,6 @@ struct ContentView: View {
     @State private var askError: String?
     @State private var askTask: Task<Void, Never>?
 
-    // MARK: Template suggestions
-    /// The pending "make a template" suggestion shown as a banner. The
-    /// review UI itself is an AppDelegate child window (see
-    /// showTemplateReviewWindow), not a sheet.
-    @State private var pendingTemplate: TemplateDetector.PendingSuggestion?
-
     // MARK: Keyboard navigation
 
     /// Which region the keyboard is driving. ⇥ cycles between them.
@@ -194,7 +188,6 @@ struct ContentView: View {
         }
         .onAppear {
             updatePredicate(searchText)
-            refreshTemplateSuggestion()
             installKeyMonitor()
             // @State survives the popover being dismissed, so without this
             // a reopen would resume in whatever zone was last used — and
@@ -210,27 +203,12 @@ struct ContentView: View {
             sourceAppFilter = (bundle?.isEmpty == false) ? bundle : nil
             sourceAppFilterName = (name?.isEmpty == false) ? name : nil
         }
-        .onReceive(NotificationCenter.default.publisher(for: .clippyTemplateCandidateDetected)) { _ in
-            refreshTemplateSuggestion()
-        }
     }
 
-    /// Pull the next queued template suggestion into the banner, but only
-    /// when the feature is on and a local model can actually build it.
-    private func refreshTemplateSuggestion() {
-        guard settings.enableTemplateDetection, TemplateGenerator.isEligible else {
-            pendingTemplate = nil
-            return
-        }
-        pendingTemplate = TemplateDetector.shared.nextPending
-    }
-
-    /// "You keep copying this — make a template?" banner. Appears when
-    /// TemplateDetector has queued a repeated structure and a local model
-    /// is available to draft it. Collapses when there's nothing pending.
     @ViewBuilder
     private var templateSuggestionBanner: some View {
-        if let suggestion = pendingTemplate {
+        let ids = monitor.templateSuggestionIDs
+        if !ids.isEmpty, TemplateGenerator.isEligible {
             HStack(spacing: Ember.Space.sm) {
                 Image(systemName: "square.on.square.dashed")
                     .font(.system(size: 12, weight: .semibold))
@@ -240,7 +218,7 @@ struct ContentView: View {
                     Text("Make this a template?")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(Ember.primaryText(scheme))
-                    Text("You've copied \(suggestion.samples.count) similar texts.")
+                    Text("You've copied \(ids.count) similar texts.")
                         .font(.system(size: 10))
                         .foregroundColor(Ember.secondaryText(scheme))
                         .lineLimit(1)
@@ -249,15 +227,10 @@ struct ContentView: View {
                 Spacer(minLength: 4)
 
                 Button {
-                    monitor.appDelegate?.showTemplateReviewWindow(
-                        samples: suggestion.samples,
-                        skeleton: suggestion.skeleton
-                    )
-                    // Drop it from the persisted queue so the banner
-                    // doesn't return on the next popover open regardless
-                    // of how the review window is closed.
-                    TemplateDetector.shared.dismissPending(skeleton: suggestion.skeleton)
-                    pendingTemplate = nil
+                    monitor.templateSuggestionIDs = []
+                    let samples = ids.compactMap(monitor.templateSample(for:))
+                    guard samples.count == ids.count else { return }
+                    monitor.appDelegate?.showTemplateReviewWindow(samples: samples)
                 } label: {
                     Text("Create")
                         .font(.system(size: 11, weight: .semibold))
@@ -269,17 +242,16 @@ struct ContentView: View {
                 .buttonStyle(.plain)
 
                 Button {
-                    // Snooze this pattern for a cooldown instead of asking
-                    // again on the next open.
-                    TemplateDetector.shared.snooze(skeleton: suggestion.skeleton)
-                    refreshTemplateSuggestion()
+                    TemplateDetector.shared.snooze()
+                    monitor.templateSuggestionIDs = []
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 12))
                         .foregroundColor(Ember.tertiaryText(scheme))
                 }
                 .buttonStyle(.plain)
-                .help("Dismiss for now")
+                .accessibilityLabel("Pause template suggestions for 7 days")
+                .help("Pause all template suggestions for 7 days")
             }
             .padding(.horizontal, Ember.Space.md)
             .padding(.vertical, 7)

@@ -17,7 +17,7 @@
 
 import Foundation
 
-struct SensitiveHit: Equatable, Hashable {
+nonisolated struct SensitiveHit: Equatable, Hashable {
     enum Kind: String {
         case creditCard
         case iban
@@ -46,70 +46,78 @@ struct SensitiveHit: Equatable, Hashable {
     let snippet: String
 }
 
-enum SensitiveDataDetector {
+nonisolated enum SensitiveDataDetector {
+    struct Occurrence {
+        let hit: SensitiveHit
+        let range: Range<String.Index>
+        let normalized: String
+    }
+
+    /// Badges count distinct values. Redaction needs every occurrence.
     static func scan(_ text: String) -> [SensitiveHit] {
-        guard !text.isEmpty else { return [] }
-
-        var hits: [SensitiveHit] = []
         var seen = Set<String>()
+        return occurrences(in: text).compactMap {
+            seen.insert("\($0.hit.kind.rawValue):\($0.normalized)").inserted ? $0.hit : nil
+        }
+    }
 
-        // Credit cards: 13-19 digits, optionally with spaces or
-        // dashes between groups of 4. Validated with Luhn so random
-        // long numbers don't false-positive (order numbers, IMEIs).
-        for snippet in matches(of: #"(?<!\d)(?:\d[ -]?){13,19}(?!\d)"#, in: text) {
-            let digits = snippet.filter(\.isNumber)
-            if (13...19).contains(digits.count), luhnValid(digits),
-               seen.insert("cc:\(digits)").inserted {
-                hits.append(SensitiveHit(kind: .creditCard, snippet: snippet))
+    // A screenshot can contain hundreds of lines. Compile each pattern once.
+    private static let cardPattern = try? NSRegularExpression(pattern: #"(?<!\d)\d(?:(?! \d{1,2}/\d{2})[ -]?\d){12,18}(?!\d)"#)
+    private static let ibanPattern = try? NSRegularExpression(pattern: #"\b(?=([A-Za-z]{2}[0-9]{2}[A-Za-z0-9 ]{10,40}\b))"#)
+    private static let identityPattern = try? NSRegularExpression(pattern: #"(?<!\d)(?:\d{11}|\d{3} \d{3} \d{3} \d{2})(?!\d)"#)
+    private static let tokenPattern: NSRegularExpression? = {
+        // One regex so a prefixed key inside an assignment has one cover.
+        let assignment = #"(?i:\b(?:api[_-]?key|secret|token|password)\s*[:=]\s*['"]?[A-Za-z0-9_+/=-]{20,}['"]?)"#
+        let token = #"\b(?:sk|pk|ghp|ghs|AIza|AKIA|xox[bp])[-_][A-Za-z0-9_-]{20,}\b"#
+        return try? NSRegularExpression(pattern: assignment + "|" + token)
+    }()
+
+    static func occurrences(in text: String) -> [Occurrence] {
+        guard !text.isEmpty else { return [] }
+        var hits: [Occurrence] = []
+        func add(_ kind: SensitiveHit.Kind, _ range: Range<String.Index>, _ normalized: String) {
+            let hit = SensitiveHit(kind: kind, snippet: String(text[range]))
+            hits.append(Occurrence(hit: hit, range: range, normalized: normalized))
+        }
+
+        // Don't consume an adjacent expiration date as extra card digits.
+        for range in matches(of: cardPattern, in: text) {
+            let digits = text[range].filter(\.isNumber)
+            if digits.contains(where: { $0 != "0" }), luhnValid(digits) {
+                add(.creditCard, range, digits)
             }
         }
 
-        // IBANs: 2 letters + 2 digits + up to 30 alphanumerics.
-        // Validated with the mod-97 checksum so "AB12CDEF..." junk
-        // doesn't match.
-        for snippet in matches(of: #"\b[A-Z]{2}\d{2}[A-Z0-9 ]{10,40}\b"#, in: text) {
-            let normalized = snippet.replacingOccurrences(of: " ", with: "").uppercased()
-            if ibanValid(normalized), seen.insert("iban:\(normalized)").inserted {
-                hits.append(SensitiveHit(kind: .iban, snippet: snippet))
+        // Look ahead so trailing words or another IBAN cannot consume the
+        // next match. Try word boundaries from the end until mod-97 passes.
+        for range in matches(of: ibanPattern, in: text, group: 1) {
+            var candidate = text[range]
+            while candidate.count >= 15 {
+                let normalized = candidate.filter { $0 != " " }.uppercased()
+                if ibanValid(normalized) {
+                    add(.iban, candidate.startIndex..<candidate.endIndex, normalized)
+                    break
+                }
+                guard let space = candidate.lastIndex(of: " ") else { break }
+                candidate = candidate[..<space]
             }
         }
 
-        // TC kimlik: 11 digits with a documented checksum. Pattern-
-        // only matching would false-positive on any 11-digit number;
-        // the checksum is what makes this reliable.
-        for snippet in matches(of: #"(?<!\d)\d{11}(?!\d)"#, in: text) {
-            if tcKimlikValid(snippet), seen.insert("tc:\(snippet)").inserted {
-                hits.append(SensitiveHit(kind: .tcKimlik, snippet: snippet))
-            }
+        for range in matches(of: identityPattern, in: text) {
+            let digits = text[range].filter(\.isNumber)
+            if tcKimlikValid(digits) { add(.tcKimlik, range, digits) }
         }
 
-        // API keys / tokens. Two complementary patterns:
-        //   - well-known prefixes (sk-, pk-, ghp_, AIza, AKIA, xoxb-)
-        //   - key=value style assignments
-        // The consequence of a false positive here is mild (an
-        // unnecessary encrypt prompt), so the patterns are looser.
-        for snippet in matches(of: #"\b(?:sk|pk|ghp|ghs|AIza|AKIA|xox[bp])[-_][A-Za-z0-9_-]{20,}\b"#, in: text) {
-            if seen.insert("key:\(snippet)").inserted {
-                hits.append(SensitiveHit(kind: .apiKey, snippet: snippet))
-            }
+        for range in matches(of: tokenPattern, in: text) {
+            add(.apiKey, range, String(text[range]))
         }
-        for snippet in matches(of: #"(?i)\b(?:api[_-]?key|secret|token|password)\s*[:=]\s*['\"]?[A-Za-z0-9_+/=-]{20,}['\"]?"#, in: text) {
-            if seen.insert("kvkey:\(snippet)").inserted {
-                hits.append(SensitiveHit(kind: .apiKey, snippet: snippet))
-            }
-        }
-
         return hits
     }
 
-    // MARK: - Regex helper
-
-    private static func matches(of pattern: String, in text: String) -> [String] {
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
-        let range = NSRange(text.startIndex..., in: text)
-        return regex.matches(in: text, range: range).compactMap { match in
-            guard let r = Range(match.range, in: text) else { return nil }
-            return String(text[r])
+    private static func matches(of regex: NSRegularExpression?, in text: String, group: Int = 0) -> [Range<String.Index>] {
+        guard let regex else { return [] }
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap {
+            Range($0.range(at: group), in: text)
         }
     }
 
@@ -164,7 +172,9 @@ enum SensitiveDataDetector {
         guard digits.count == 11, digits[0] != 0 else { return false }
         let oddSum = digits[0] + digits[2] + digits[4] + digits[6] + digits[8]
         let evenSum = digits[1] + digits[3] + digits[5] + digits[7]
-        let check10 = ((oddSum * 7) - evenSum) % 10
+        // Swift's remainder can be negative. The check digit is modulo 10.
+        let remainder = (oddSum * 7 - evenSum) % 10
+        let check10 = (remainder + 10) % 10
         let check11 = (digits[0...9].reduce(0, +)) % 10
         return check10 == digits[9] && check11 == digits[10]
     }

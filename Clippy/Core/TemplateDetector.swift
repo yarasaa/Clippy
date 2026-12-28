@@ -13,10 +13,8 @@
 //       placeholder tokens. "Invoice #1042 due 2026-07-01 — $250.00"
 //       and "Invoice #1043 due 2026-08-15 — $99.50" both become
 //       "Invoice #⟨num⟩ due ⟨date⟩ — ⟨money⟩".
-//    2. The skeleton is hashed and counted in a small rolling store
-//       (last 14 days, persisted to UserDefaults).
-//    3. When a skeleton is seen ≥ 3 times, we fire a one-shot
-//       notification so the UI can suggest making a template.
+//    2. Keep fingerprints and history IDs for distinct examples for 14 days.
+//    3. Offer at most one pattern per day, only when the menu opens.
 //
 //  No network, no CoreData, no AI here — this is pure pattern bookkeeping.
 //  The actual template text is generated later (TemplateDetector only
@@ -26,166 +24,116 @@
 import Foundation
 import CryptoKit
 
-extension Notification.Name {
-    /// A repeated text structure crossed the threshold. userInfo:
-    ///   "skeleton": String  — the placeholder-ified shape
-    ///   "samples":  [String] — recent raw examples (most recent first)
-    static let clippyTemplateCandidateDetected =
-        Notification.Name("com.yarasa.Clippy.templateCandidateDetected")
-}
-
 @MainActor
 final class TemplateDetector {
-    static let shared = TemplateDetector()
-    private init() { load() }
+    static let shared = TemplateDetector(defaults: .standard)
 
-    // MARK: Tuning
+    private static let day: TimeInterval = 86_400
+    private static let threshold = 3
+    private static let storeKey = "templateDetector.v2"
+    private let defaults: UserDefaults
 
-    /// Fire once a skeleton has been copied this many times.
-    private let threshold = 3
-    /// Only remember occurrences within this window.
-    private let windowDays = 14
-    /// Ignore text outside this length — too short is noise (single
-    /// words, numbers), too long is rarely a fill-in template.
-    private let minLength = 24
-    private let maxLength = 1200
-    /// A skeleton must still carry this much fixed (non-placeholder,
-    /// non-space) text after normalizing, or it's too generic to be a
-    /// meaningful template (e.g. a bare number or date).
-    private let minFixedChars = 12
-    /// Cap the store so it can't grow unbounded.
-    private let maxRecords = 200
-
-    // MARK: Persisted store
-
-    private struct Record: Codable {
-        var timestamps: [Date]
-        var skeleton: String
-        var samples: [String]   // most recent first, capped
-        var fired: Bool
+    // Never keep a second plaintext copy after an item is locked or deleted.
+    private struct Sample: Codable {
+        let id: UUID
+        let fingerprint: String
+        let date: Date
     }
 
-    private var store: [String: Record] = [:]
-    private let storeKey = "templateDetectorStore.v1"
-
-    /// A fired suggestion waiting to be shown. Persisted because the
-    /// popover is almost always *closed* at capture time — a live-only
-    /// notification would be missed, so the banner also drains this
-    /// queue whenever the popover next opens.
-    struct PendingSuggestion: Codable, Identifiable {
-        var id: String { skeleton }
-        let skeleton: String
-        let samples: [String]
+    private struct State: Codable {
+        var patterns: [String: [Sample]] = [:]
+        var nextAllowed = Date.distantPast
+        var suppressed: [String: Date] = [:]
     }
 
-    private var pending: [PendingSuggestion] = []
-    private let pendingKey = "templateDetectorPending.v1"
+    private var state = State()
 
-    /// Skeletons the user dismissed, suppressed until the given date. A
-    /// dismissed pattern shouldn't nag again for a while — but if it keeps
-    /// recurring after the cooldown, we may offer it once more.
-    private var suppressed: [String: Date] = [:]
-    private let suppressedKey = "templateDetectorSuppressed.v1"
-    private let suppressDays = 7
-
-    /// The oldest suggestion the UI hasn't dealt with yet, if any.
-    var nextPending: PendingSuggestion? { pending.first }
-
-    // MARK: Public entry
-
-    /// Feed a freshly-captured text item. Cheap and synchronous; safe to
-    /// call on the capture path. Fires `.clippyTemplateCandidateDetected`
-    /// at most once per skeleton.
-    func observe(_ text: String, isCode: Bool) {
-        guard SettingsManager.shared.enableTemplateDetection else { return }
-        guard !isCode else { return }
-
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= minLength, trimmed.count <= maxLength else { return }
-
-        let skeleton = Self.skeletonize(trimmed)
-        guard fixedCharCount(skeleton) >= minFixedChars else { return }
-
-        let key = Self.hash(skeleton)
-        let now = Date()
-
-        var record = store[key] ?? Record(timestamps: [], skeleton: skeleton, samples: [], fired: false)
-        record.timestamps.append(now)
-        record.timestamps = prune(record.timestamps, now: now)
-        // Keep a few distinct raw samples for the AI to learn the shape.
-        if !record.samples.contains(trimmed) {
-            record.samples.insert(trimmed, at: 0)
-            if record.samples.count > 5 { record.samples.removeLast() }
-        }
-
-        if !record.fired && record.timestamps.count >= threshold && !isSuppressed(key, now: now) {
-            record.fired = true
-            store[key] = record
-            // Queue it so the banner can pick it up even if nothing is
-            // listening right now (popover closed).
-            if !pending.contains(where: { $0.skeleton == record.skeleton }) {
-                pending.append(PendingSuggestion(skeleton: record.skeleton, samples: record.samples))
-                if pending.count > 5 { pending.removeFirst(pending.count - 5) }
-                savePending()
-            }
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        let decoder = JSONDecoder()
+        if let data = defaults.data(forKey: Self.storeKey),
+           let saved = try? decoder.decode(State.self, from: data) {
+            state = saved
+        } else if let data = defaults.data(forKey: "templateDetectorSuppressed.v1"),
+                  let dates = try? decoder.decode([String: Date].self, from: data) {
+            state.nextAllowed = dates.values.max() ?? .distantPast
             save()
-            NotificationCenter.default.post(
-                name: .clippyTemplateCandidateDetected,
-                object: nil,
-                userInfo: ["skeleton": record.skeleton, "samples": record.samples]
-            )
-            return
         }
-
-        store[key] = record
-        pruneStore(now: now)
-        save()
-    }
-
-    /// Remove a suggestion from the pending queue without wiping the
-    /// pattern's history. Used when the user *engages* (opens the review
-    /// sheet): the banner should stop showing immediately, but because
-    /// the record keeps `fired == true` it also won't re-queue later.
-    func dismissPending(skeleton: String) {
-        pending.removeAll { $0.skeleton == skeleton }
-        savePending()
-    }
-
-    /// User dismissed the banner (the ✕). Pull it from the queue and
-    /// suppress this pattern for a cooldown so it stops nagging — but let
-    /// its occurrence count keep building, so if it's still recurring
-    /// after the cooldown we can offer it once more.
-    func snooze(skeleton: String) {
-        let key = Self.hash(skeleton)
-        pending.removeAll { $0.skeleton == skeleton }
-        suppressed[key] = Date().addingTimeInterval(Double(suppressDays) * 86_400)
-        // Allow a future re-fire once the cooldown lapses.
-        if var record = store[key] { record.fired = false; store[key] = record }
-        savePending()
-        saveSuppressed()
-        save()
-    }
-
-    private func isSuppressed(_ key: String, now: Date) -> Bool {
-        guard let until = suppressed[key] else { return false }
-        if now >= until {
-            suppressed.removeValue(forKey: key)   // cooldown lapsed
-            saveSuppressed()
-            return false
+        // Retire the old plaintext cache and queue, respecting prior dismissals.
+        for key in ["templateDetectorStore.v1", "templateDetectorPending.v1", "templateDetectorSuppressed.v1"] {
+            defaults.removeObject(forKey: key)
         }
-        return true
     }
 
-    /// Forget a skeleton entirely (e.g. after a template is made) so it
-    /// doesn't nag again.
-    func forget(skeleton: String) {
+    func observe(_ text: String, id: UUID, now: Date = .now) {
+        guard now >= state.nextAllowed, text.utf8.count <= 4_800 else { return }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (24...1200).contains(trimmed.count) else { return }
+        let skeleton = Self.skeletonize(trimmed)
+        guard skeleton.contains("⟨"), fixedCharCount(skeleton) >= 12 else { return }
         let key = Self.hash(skeleton)
-        store.removeValue(forKey: key)
-        pending.removeAll { $0.skeleton == skeleton }
-        suppressed.removeValue(forKey: key)
-        savePending()
-        saveSuppressed()
+        guard now >= (state.suppressed[key] ?? .distantPast) else { return }
+
+        prune(now: now)
+        let fingerprint = Self.fingerprint(trimmed)
+        var samples = state.patterns[key] ?? []
+        samples.removeAll { $0.fingerprint == fingerprint || $0.id == id }
+        samples.insert(Sample(id: id, fingerprint: fingerprint, date: now), at: 0)
+        state.patterns[key] = Array(samples.prefix(5))
+        if state.patterns.count > 200,
+           let oldest = state.patterns.min(by: { $0.value[0].date < $1.value[0].date }) {
+            state.patterns.removeValue(forKey: oldest.key)
+        }
         save()
+    }
+
+    /// Only the popover opening consumes a suggestion. No backlog after it closes.
+    func takeSuggestion(now: Date = .now, resolve: (UUID) -> String?) -> [UUID]? {
+        guard now >= state.nextAllowed else { return nil }
+        prune(now: now)
+        let candidates = state.patterns.filter { $0.value.count >= Self.threshold }
+            .sorted { $0.value[0].date > $1.value[0].date }
+        for (key, samples) in candidates {
+            let ids = samples.compactMap { sample -> UUID? in
+                guard let text = resolve(sample.id),
+                      Self.fingerprint(text) == sample.fingerprint else { return nil }
+                return sample.id
+            }
+            guard ids.count >= Self.threshold else { continue }
+            state.nextAllowed = now.addingTimeInterval(Self.day)
+            state.suppressed[key] = now.addingTimeInterval(14 * Self.day)
+            state.patterns.removeAll()
+            save()
+            return ids
+        }
+        return nil
+    }
+
+    func snooze(now: Date = .now) {
+        state.nextAllowed = now.addingTimeInterval(7 * Self.day)
+        resetCandidates()
+    }
+
+    func resetCandidates() {
+        state.patterns.removeAll()
+        save()
+    }
+
+    private func prune(now: Date) {
+        let cutoff = now.addingTimeInterval(-14 * Self.day)
+        state.suppressed = state.suppressed.filter { $0.value > now }
+        state.patterns = state.patterns.compactMapValues { samples in
+            let recent = samples.filter { $0.date >= cutoff }
+            return recent.isEmpty ? nil : recent
+        }
+    }
+
+    private func save() {
+        defaults.set(try? JSONEncoder().encode(state), forKey: Self.storeKey)
+    }
+
+    private static func fingerprint(_ text: String) -> String {
+        hash(text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " "))
     }
 
     // MARK: Normalization
@@ -247,60 +195,5 @@ final class TemplateDetector {
     private func fixedCharCount(_ skeleton: String) -> Int {
         let stripped = Self.replace(skeleton, pattern: "⟨[a-z]+⟩", with: "")
         return stripped.filter { !$0.isWhitespace }.count
-    }
-
-    // MARK: Pruning + persistence
-
-    private func prune(_ timestamps: [Date], now: Date) -> [Date] {
-        let cutoff = now.addingTimeInterval(-Double(windowDays) * 86_400)
-        return timestamps.filter { $0 >= cutoff }
-    }
-
-    private func pruneStore(now: Date) {
-        // Drop records whose occurrences all aged out.
-        for (key, var record) in store {
-            record.timestamps = prune(record.timestamps, now: now)
-            if record.timestamps.isEmpty {
-                store.removeValue(forKey: key)
-            } else {
-                store[key] = record
-            }
-        }
-        // Hard cap: keep the most-recently-active records.
-        if store.count > maxRecords {
-            let keep = store.sorted { ($0.value.timestamps.last ?? .distantPast) > ($1.value.timestamps.last ?? .distantPast) }
-                .prefix(maxRecords)
-            store = Dictionary(uniqueKeysWithValues: keep.map { ($0.key, $0.value) })
-        }
-    }
-
-    private func load() {
-        if let data = UserDefaults.standard.data(forKey: storeKey),
-           let decoded = try? JSONDecoder().decode([String: Record].self, from: data) {
-            store = decoded
-        }
-        if let data = UserDefaults.standard.data(forKey: pendingKey),
-           let decoded = try? JSONDecoder().decode([PendingSuggestion].self, from: data) {
-            pending = decoded
-        }
-        if let data = UserDefaults.standard.data(forKey: suppressedKey),
-           let decoded = try? JSONDecoder().decode([String: Date].self, from: data) {
-            suppressed = decoded
-        }
-    }
-
-    private func save() {
-        guard let data = try? JSONEncoder().encode(store) else { return }
-        UserDefaults.standard.set(data, forKey: storeKey)
-    }
-
-    private func savePending() {
-        guard let data = try? JSONEncoder().encode(pending) else { return }
-        UserDefaults.standard.set(data, forKey: pendingKey)
-    }
-
-    private func saveSuppressed() {
-        guard let data = try? JSONEncoder().encode(suppressed) else { return }
-        UserDefaults.standard.set(data, forKey: suppressedKey)
     }
 }

@@ -41,6 +41,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if ClippyApp.isTesting { return }
+        #endif
         clipboardMonitor = ClipboardMonitor()
         keywordManager = KeywordExpansionManager()
         keywordManager?.appDelegate = self
@@ -87,9 +90,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(systemDidWake), name: NSWorkspace.didWakeNotification, object: nil)
 
         setupAdvancedWindowFeatures()
-
-        // GEÇICI TEST: Dock Preview'u otomatik etkinleştir
-        SettingsManager.shared.enableDockPreview = true
 
         showOnboardingIfNeeded()
     }
@@ -351,6 +351,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     }
     func applicationWillTerminate(_ notification: Notification) {
+        #if DEBUG
+        if ClippyApp.isTesting { return }
+        #endif
         clipboardMonitor?.stopMonitoring()
         keywordManager?.stopMonitoring()
         clipboardMonitor?.saveContext()
@@ -750,7 +753,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Presents the "Make a template" review window for a detected
     /// repeated-copy pattern. Hosted as a child of the popover window
     /// (like the detail window) so it survives the popover losing focus.
-    func showTemplateReviewWindow(samples: [String], skeleton: String) {
+    func showTemplateReviewWindow(samples: [String]) {
         templateReviewWindow?.close()
         templateReviewWindow = nil
 
@@ -761,13 +764,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let view = TemplateSuggestionSheet(
             samples: samples,
-            skeleton: skeleton,
-            onClose: { [weak self] in
-                self?.templateReviewWindow?.close()
-                self?.templateReviewWindow = nil
-                // Nudge the main view to re-check for the next pending
-                // suggestion now that this one is handled.
-                NotificationCenter.default.post(name: .clippyTemplateCandidateDetected, object: nil)
+            onClose: { [weak self] saved in
+                guard let self else { return }
+                let window = self.templateReviewWindow
+                if saved { self.templateReviewWindow = nil }
+                window?.close()
             }
         )
         .environmentObject(SettingsManager.shared)
@@ -1030,7 +1031,8 @@ extension AppDelegate: NSWindowDelegate, NSMenuItemValidation {
         if (notification.object as? NSWindow) == diffWindow {
             diffWindow = nil
         }
-        if (notification.object as? NSWindow) == templateReviewWindow {
+        if let window = notification.object as? NSWindow, window === templateReviewWindow {
+            TemplateDetector.shared.snooze()
             templateReviewWindow = nil
         }
 

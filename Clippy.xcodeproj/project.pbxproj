@@ -11,9 +11,20 @@
 		AC5A5A672E7E22DD00184C3B /* HotKey in Frameworks */ = {isa = PBXBuildFile; productRef = AC5A5A662E7E22DD00184C3B /* HotKey */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		C11900000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = ACCEE1EB2E7B0B480030C681 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = ACCEE1F22E7B0B480030C681;
+			remoteInfo = Clippy;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		AC1A80D02E8DDF18005497CD /* Clippy.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Clippy.entitlements; sourceTree = "<group>"; };
-		ACCEE1F32E7B0B480030C681 /* Clippy.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Clippy.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		ACCEE1F32E7B0B480030C681 /* Clippy Dev.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Clippy Dev.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		C11900000000000000000002 /* ClippyTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ClippyTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -35,6 +46,11 @@
 			path = Clippy;
 			sourceTree = "<group>";
 		};
+		C11900000000000000000003 /* Tests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -47,6 +63,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C11900000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -55,6 +78,7 @@
 			children = (
 				AC1A80D02E8DDF18005497CD /* Clippy.entitlements */,
 				ACCEE1F52E7B0B480030C681 /* Clippy */,
+				C11900000000000000000003 /* Tests */,
 				ACCEE1F42E7B0B480030C681 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -62,7 +86,8 @@
 		ACCEE1F42E7B0B480030C681 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				ACCEE1F32E7B0B480030C681 /* Clippy.app */,
+				ACCEE1F32E7B0B480030C681 /* Clippy Dev.app */,
+				C11900000000000000000002 /* ClippyTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -91,8 +116,28 @@
 				72B441A12F9281F0002C80FE /* Sparkle */,
 			);
 			productName = Clippy;
-			productReference = ACCEE1F32E7B0B480030C681 /* Clippy.app */;
+			productReference = ACCEE1F32E7B0B480030C681 /* Clippy Dev.app */;
 			productType = "com.apple.product-type.application";
+		};
+		C11900000000000000000005 /* ClippyTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C11900000000000000000006 /* Build configuration list for PBXNativeTarget "ClippyTests" */;
+			buildPhases = (
+				C11900000000000000000007 /* Sources */,
+				C11900000000000000000004 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C11900000000000000000008 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C11900000000000000000003 /* Tests */,
+			);
+			name = ClippyTests;
+			productName = ClippyTests;
+			productReference = C11900000000000000000002 /* ClippyTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -106,6 +151,10 @@
 				TargetAttributes = {
 					ACCEE1F22E7B0B480030C681 = {
 						CreatedOnToolsVersion = 26.0;
+					};
+					C11900000000000000000005 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = ACCEE1F22E7B0B480030C681;
 					};
 				};
 			};
@@ -128,6 +177,7 @@
 			projectRoot = "";
 			targets = (
 				ACCEE1F22E7B0B480030C681 /* Clippy */,
+				C11900000000000000000005 /* ClippyTests */,
 			);
 		};
 /* End PBXProject section */
@@ -150,7 +200,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C11900000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C11900000000000000000008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = ACCEE1F22E7B0B480030C681 /* Clippy */;
+			targetProxy = C11900000000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		ACCEE1FC2E7B0B4A0030C681 /* Debug */ = {
@@ -285,7 +350,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
-				CFBundleDisplayName = Clippy;
+				CFBundleDisplayName = "Clippy Dev";
 				CODE_SIGN_ENTITLEMENTS = Clippy.entitlements;
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -297,7 +362,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Clippy/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Clippy;
+				INFOPLIST_KEY_CFBundleDisplayName = "Clippy Dev";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_MetalCaptureEnabled = YES;
@@ -314,7 +379,7 @@
 				NSApplicationSupportsAutomaticTermination = YES;
 				NSApplicationSupportsSuddenTermination = YES;
 				NSPasteboardUsageDescription = "Clippy panoya kopyalanan içerikleri kaydedip kolay erişim için gösterir.";
-				PRODUCT_BUNDLE_IDENTIFIER = com.yarasa.Clippy;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yarasa.Clippy.dev;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -323,6 +388,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
+				WRAPPER_NAME = "Clippy Dev.app";
 			};
 			name = Debug;
 		};
@@ -373,6 +439,36 @@
 			};
 			name = Release;
 		};
+		C11900000000000000000010 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yarasa.ClippyTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Clippy Dev.app/Contents/MacOS/Clippy";
+			};
+			name = Debug;
+		};
+		C11900000000000000000011 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yarasa.ClippyTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Clippy.app/Contents/MacOS/Clippy";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -390,6 +486,15 @@
 			buildConfigurations = (
 				ACCEE1FF2E7B0B4A0030C681 /* Debug */,
 				ACCEE2002E7B0B4A0030C681 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C11900000000000000000006 /* Build configuration list for PBXNativeTarget "ClippyTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C11900000000000000000010 /* Debug */,
+				C11900000000000000000011 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

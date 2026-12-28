@@ -19,16 +19,41 @@ struct ClipboardDetailView: View {
     @State private var showAppPicker = false
     @State private var showInspector = true
 
-    @State private var editedText: String?
-    @State private var editedTitle: String?
-    @State private var editedKeyword: String?
-    @State private var editedAppRules: String?
-    @State private var editedCategory: String?
+    /// Nil means the user hasn't touched the field. Never prefill a draft
+    /// with an image path or with the stored representation of a lock.
+    struct Draft {
+        var text: String?
+        var title: String?
+        var keyword: String?
+        var appRules: String?
+        var category: String?
 
-    private var hasEdits: Bool {
-        editedText != nil || editedTitle != nil || editedKeyword != nil ||
-        editedAppRules != nil || editedCategory != nil
+        func textChange(for item: ClipboardItemEntity) -> String? {
+            guard item.contentType == "text", !item.isEncrypted, text != item.content else { return nil }
+            return text
+        }
+
+        func hasChanges(for item: ClipboardItemEntity) -> Bool {
+            textChange(for: item) != nil || (title != nil && title != item.title) ||
+            (keyword != nil && keyword != item.keyword) ||
+            (appRules != nil && appRules != item.applicationRules) ||
+            (category != nil && category != item.category)
+        }
+
+        func apply(to item: ClipboardItemEntity) {
+            func cleaned(_ value: String) -> String? {
+                let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                return trimmed.isEmpty ? nil : trimmed
+            }
+            if let change = textChange(for: item) { item.content = change }
+            if let title { item.title = cleaned(title) }
+            if let keyword { item.keyword = cleaned(keyword) }
+            if let appRules { item.applicationRules = cleaned(appRules) }
+            if let category { item.category = cleaned(category) }
+        }
     }
+
+    @State private var draft = Draft()
 
     var body: some View {
         HStack(spacing: 0) {
@@ -48,17 +73,11 @@ struct ClipboardDetailView: View {
         }
         .background(Ember.surface(scheme))
         .preferredColorScheme(colorSchemeOverride)
-        .onAppear {
-            editedTitle = item.title
-            editedText = item.content
-            editedKeyword = item.keyword
-            editedAppRules = item.applicationRules
-            editedCategory = item.category
-        }
+        .onChange(of: item.isEncrypted) { _ in draft.text = nil }
         .sheet(isPresented: $showAppPicker) {
             AppPickerView(selectedIdentifiers: Binding(
-                get: { Set((editedAppRules ?? "").split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }) },
-                set: { newIdentifiers in editedAppRules = newIdentifiers.sorted().joined(separator: ",") }
+                get: { Set((draft.appRules ?? item.applicationRules ?? "").split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }) },
+                set: { newIdentifiers in draft.appRules = newIdentifiers.sorted().joined(separator: ",") }
             ))
             .environmentObject(settings)
         }
@@ -92,12 +111,16 @@ struct ClipboardDetailView: View {
             railIcon(
                 systemName: item.isEncrypted ? "lock.fill" : "lock",
                 color: item.isEncrypted ? Ember.Palette.amber : nil,
-                tooltip: item.isEncrypted ? "Unlock" : "Lock"
+                tooltip: item.isEncrypted ? "Unlock" : (draft.textChange(for: item) != nil ? "Save text and lock" : "Lock")
             ) {
-                let id = item.id ?? UUID()
+                guard let id = item.id else { return }
                 Task {
-                    if case .failure(let error) = await monitor.toggleEncryption(for: id) {
-                        presentSecurityFailure(error)
+                    let result = item.isEncrypted
+                        ? await monitor.unlock(itemID: id)
+                        : monitor.lock(itemID: id, editedText: draft.textChange(for: item))
+                    switch result {
+                    case .success: draft.text = nil
+                    case .failure(let error): presentSecurityFailure(error)
                     }
                 }
             }
@@ -110,7 +133,7 @@ struct ClipboardDetailView: View {
                 Task { await shareItem() }
             }
 
-            if item.contentType == "image" && settings.enableOCR {
+            if !item.isEncrypted && item.contentType == "image" && settings.enableOCR {
                 railIcon(
                     systemName: isScanning ? "arrow.triangle.2.circlepath" : "text.viewfinder",
                     tooltip: "Recognize Text (OCR)"
@@ -183,8 +206,8 @@ struct ClipboardDetailView: View {
         VStack(alignment: .leading, spacing: 6) {
             // Title (editable inline, compact)
             TextField("Untitled", text: Binding(
-                get: { editedTitle ?? item.title ?? "" },
-                set: { editedTitle = $0 }
+                get: { draft.title ?? item.title ?? "" },
+                set: { draft.title = $0 }
             ))
             .textFieldStyle(.plain)
             .font(.system(size: 18, weight: .bold, design: .rounded))
@@ -263,6 +286,7 @@ struct ClipboardDetailView: View {
             JSONDetailView(
                 initialText: contentStr,
                 onSave: { newText in
+                    guard item.contentType == "text", !item.isEncrypted else { return }
                     item.content = newText
                     monitor.scheduleSave()
                     dismiss()
@@ -309,8 +333,8 @@ struct ClipboardDetailView: View {
             }
 
             PlainTextEditor(text: Binding(
-                get: { editedText ?? item.content ?? "" },
-                set: { editedText = $0 }
+                get: { draft.text ?? item.content ?? "" },
+                set: { draft.text = $0 }
             ))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -421,7 +445,7 @@ struct ClipboardDetailView: View {
 
     private var bottomActionBar: some View {
         HStack(spacing: Ember.Space.sm) {
-            if hasEdits {
+            if draft.hasChanges(for: item) {
                 Button { save() } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "checkmark")
@@ -487,8 +511,8 @@ struct ClipboardDetailView: View {
             VStack(alignment: .leading, spacing: Ember.Space.md) {
                 inspectorSection(title: "Keyword", icon: "command") {
                     TextField("e.g., ;sig", text: Binding(
-                        get: { editedKeyword ?? item.keyword ?? "" },
-                        set: { editedKeyword = $0 }
+                        get: { draft.keyword ?? item.keyword ?? "" },
+                        set: { draft.keyword = $0 }
                     ))
                     .textFieldStyle(.roundedBorder)
                     .font(Ember.Font.code)
@@ -502,8 +526,8 @@ struct ClipboardDetailView: View {
                 if settings.isCategorySystemEnabled, let keyword = item.keyword, !keyword.isEmpty {
                     inspectorSection(title: "Category", icon: "folder") {
                         Picker("", selection: Binding(
-                            get: { editedCategory ?? item.category ?? "" },
-                            set: { editedCategory = $0.isEmpty ? nil : $0 }
+                            get: { draft.category ?? item.category ?? "" },
+                            set: { draft.category = $0 }
                         )) {
                             Text("None").tag("")
                             ForEach(settings.snippetCategories) { category in
@@ -516,7 +540,7 @@ struct ClipboardDetailView: View {
                 }
 
                 inspectorSection(title: "Available In", icon: "app.dashed") {
-                    let identifiers = (editedAppRules ?? item.applicationRules ?? "")
+                    let identifiers = (draft.appRules ?? item.applicationRules ?? "")
                         .split(separator: ",")
                         .map { String($0).trimmingCharacters(in: .whitespaces) }
                         .filter { !$0.isEmpty }
@@ -620,15 +644,7 @@ struct ClipboardDetailView: View {
     // MARK: - Helpers
 
     private func save() {
-        if let newText = editedText, newText != item.content { item.content = newText }
-        let newTitle = editedTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if newTitle != item.title { item.title = (newTitle?.isEmpty ?? true) ? nil : newTitle }
-        let newKeyword = editedKeyword?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if newKeyword != item.keyword { item.keyword = (newKeyword?.isEmpty ?? true) ? nil : newKeyword }
-        let newRules = editedAppRules?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if newRules != item.applicationRules { item.applicationRules = (newRules?.isEmpty ?? true) ? nil : newRules }
-        let newCategory = editedCategory?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if newCategory != item.category { item.category = (newCategory?.isEmpty ?? true) ? nil : newCategory }
+        draft.apply(to: item)
         monitor.scheduleSave()
         dismiss()
     }
