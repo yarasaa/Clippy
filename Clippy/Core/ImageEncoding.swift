@@ -57,3 +57,19 @@ extension NSImage {
         storageData(using: .jpeg, properties: [.compressionFactor: compression])
     }
 }
+
+/// Snapshot NSImage on its owning actor. Encode and write the immutable
+/// pixels serially, retaining the same JPEG representation as the editor.
+actor ClipboardImageWriter {
+    static let shared = ClipboardImageWriter()
+
+    func save(_ image: CGImage, to url: URL) throws {
+        try autoreleasepool {
+            let bitmap = NSBitmapImageRep(cgImage: image)
+            guard let data = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.85]) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            try data.write(to: url, options: .atomic)
+        }
+    }
+}

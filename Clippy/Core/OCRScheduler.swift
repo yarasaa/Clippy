@@ -44,6 +44,18 @@ actor OCRScheduler {
     /// inside the actor on purpose: letting decodes run concurrently would
     /// reintroduce the memory spike this exists to prevent.
     func recognize(imageURL: URL, primaryHint: String) -> String {
+        guard !Task.isCancelled else { return "" }
+        return autoreleasepool {
+            decodeAndRecognize(imageURL: imageURL, primaryHint: primaryHint)
+        }
+    }
+
+    func classify(_ text: String) -> (code: Bool, language: String?) {
+        let code = ClipboardMonitor.classifyCode(text)
+        return (code, code ? nil : ClipboardMonitor.detectDominantLanguage(in: text))
+    }
+
+    private func decodeAndRecognize(imageURL: URL, primaryHint: String) -> String {
         guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil) else {
             return ""
         }
@@ -61,6 +73,82 @@ actor OCRScheduler {
             return ""
         }
 
+        guard !Task.isCancelled else { return "" }
         return VisionOCR.recognizeText(in: cgImage, primaryHint: primaryHint)
+    }
+}
+
+/// One queue per clipboard monitor. Only the current job crosses to the
+/// Vision actor. Pending jobs keep file URLs, never decoded screenshots.
+@MainActor
+final class AutoOCRQueue {
+    private struct Key: Hashable {
+        let itemID: UUID
+        let imageURL: URL
+    }
+
+    private struct Job {
+        let key: Key
+        let primaryHint: String
+        let isValid: @MainActor () -> Bool
+        let onResult: @MainActor (String) async -> Void
+    }
+
+    private let recognize: @MainActor (URL, String) async -> String
+    private var pending: [Job] = []
+    private var scheduled: Set<Key> = []
+    private var worker: Task<Void, Never>?
+
+    convenience init() {
+        self.init { url, hint in
+            await OCRScheduler.shared.recognize(imageURL: url, primaryHint: hint)
+        }
+    }
+
+    init(recognize: @escaping @MainActor (URL, String) async -> String) {
+        self.recognize = recognize
+    }
+
+    func enqueue(itemID: UUID, imageURL: URL, primaryHint: String,
+                 isValid: @escaping @MainActor () -> Bool,
+                 onResult: @escaping @MainActor (String) async -> Void) {
+        let key = Key(itemID: itemID, imageURL: imageURL)
+        guard scheduled.insert(key).inserted else { return }
+        pending.append(Job(key: key, primaryHint: primaryHint, isValid: isValid, onResult: onResult))
+        startIfNeeded()
+    }
+
+    func cancelAll() {
+        pending.removeAll()
+        scheduled.removeAll()
+        // A synchronous Vision call may already be running. Keep its worker
+        // until it returns so newly queued jobs are validated only then.
+        worker?.cancel()
+    }
+
+    private func startIfNeeded() {
+        guard worker == nil, !pending.isEmpty else { return }
+        worker = Task(priority: .utility) { [weak self] in
+            guard let self else { return }
+            defer {
+                self.worker = nil
+                self.startIfNeeded()
+            }
+            while !Task.isCancelled, !self.pending.isEmpty {
+                let job = self.pending.removeFirst()
+                guard job.isValid() else {
+                    self.scheduled.remove(job.key)
+                    continue
+                }
+                let text = await self.recognize(job.key.imageURL, job.primaryHint)
+                // A restart may have queued this exact key again.
+                guard !Task.isCancelled else { return }
+                if !text.isEmpty, job.isValid() {
+                    await job.onResult(text)
+                }
+                guard !Task.isCancelled else { return }
+                self.scheduled.remove(job.key)
+            }
+        }
     }
 }

@@ -75,6 +75,8 @@ class ClipboardMonitor: ObservableObject {
     private var monitoringTask: Task<Void, Error>?
     private var saveTask: Task<Void, Never>?
     private var firstPendingSave: ContinuousClock.Instant?
+    private let autoOCRQueue = AutoOCRQueue()
+    private var ocrSetting: AnyCancellable?
 
     // Only pay for frequent checks immediately after an actual change.
     // The next deadline includes the time already spent processing the item.
@@ -97,6 +99,11 @@ class ClipboardMonitor: ObservableObject {
         self.viewContext = viewContext ?? PersistenceController.shared.container.viewContext
         self.imageDirectory = imageDirectory
         self.changeCount = changeCount
+        ocrSetting = SettingsManager.shared.$enableAutoOCR
+            .removeDuplicates()
+            .sink { [weak self] enabled in
+                if !enabled { self?.autoOCRQueue.cancelAll() }
+            }
     }
 
     func startMonitoring() {
@@ -119,6 +126,7 @@ class ClipboardMonitor: ObservableObject {
     func stopMonitoring() {
         monitoringTask?.cancel()
         monitoringTask = nil
+        autoOCRQueue.cancelAll()
         if saveTask != nil { saveContext() }
     }
 
@@ -173,18 +181,19 @@ class ClipboardMonitor: ObservableObject {
     }
 
     private func saveImageInBackground(_ image: NSImage, sourceAppName: String?, sourceAppBundleIdentifier: String?) async {
-        guard let jpegData = image.storageJPEGData() else { return }
-
+        guard let pixels = image.storageCGImage, let directory = getImagesDirectory() else { return }
         let fileName = "\(UUID().uuidString).jpg"
-        guard let imageDir = self.getImagesDirectory() else { return }
-        let fileURL = imageDir.appendingPathComponent(fileName)
-
+        let fileURL = directory.appendingPathComponent(fileName)
+        let date = Date()
         do {
-            try await Task(priority: .background) {
-                try jpegData.write(to: fileURL)
-            }.value
-
-            let item = ClipboardItem(contentType: .image(imagePath: fileName), date: Date(), sourceAppName: sourceAppName, sourceAppBundleIdentifier: sourceAppBundleIdentifier)
+            try await ClipboardImageWriter.shared.save(pixels, to: fileURL)
+            let item = ClipboardItem(contentType: .image(imagePath: fileName), date: date,
+                                     sourceAppName: sourceAppName, sourceAppBundleIdentifier: sourceAppBundleIdentifier)
+            if Task.isCancelled {
+                // A stop during the asynchronous write must not restart OCR.
+                try? FileManager.default.removeItem(at: fileURL)
+                return
+            }
             self.addNewItem(item)
         } catch {
             // A failed write means the copied image never reaches the
@@ -373,61 +382,26 @@ class ClipboardMonitor: ObservableObject {
         return id
     }
 
-    /// Runs Apple Vision OCR on a freshly-captured image in the
-    /// background and writes the result into the item's
-    /// `extractedText` field.
-    ///
-    /// Design notes:
-    ///   - Detached `.utility` task: never blocks the main thread or
-    ///     the capture hot path. OCR can take 100–500ms depending on
-    ///     image size; the user sees the new item appear instantly
-    ///     and the searchable text shows up shortly after.
-    ///   - Silent on failure. OCR is bonus value — if Vision can't
-    ///     read the image (low contrast, no text), the item is still
-    ///     saved fine, just without searchable text.
-    ///   - Gated by `enableAutoOCR`. Users on Intel Macs or those who
-    ///     prefer manual control can opt out; the manual OCR button
-    ///     in the detail view still works either way.
+    /// Keep at most one Vision call active and discard stale work before
+    /// decoding a file or attaching recognized text to a history row.
     private func runAutoOCRInBackground(itemID: UUID, imagePath: String) {
-        guard SettingsManager.shared.enableAutoOCR else { return }
-
-        // Snapshot UI-actor state on the main thread before hopping off.
-        let appLanguage = SettingsManager.shared.appLanguage
-        let imagesDir = getImagesDirectory()
-
-        Task.detached(priority: .utility) {
-            guard let imagesDir = imagesDir else { return }
-            let imageURL = imagesDir.appendingPathComponent(imagePath)
-            guard FileManager.default.fileExists(atPath: imageURL.path) else { return }
-
-            // Serialised, and with a ceiling on the decode size. Copying
-            // several screenshots in a row used to start that many Vision
-            // recognitions concurrently, each holding a full-resolution
-            // decode — measured at 158% CPU and 108 MB → 297 MB resident.
-            let extractedText = await OCRScheduler.shared.recognize(
-                imageURL: imageURL,
-                primaryHint: appLanguage
-            )
-            guard !extractedText.isEmpty else { return }
-
-            // Promote to "code" when the OCR text looks like source
-            // (curly braces, keywords, operators). Lets the Code tab
-            // surface Stack Overflow screenshots alongside textually
-            // copied snippets.
-            let promoteToCode = await MainActor.run { self.isLikelyCode(extractedText) }
-
-            // Detect dominant language for the flag badge. Skip on
-            // code (keywords like `func`/`return` fool the model
-            // into picking Spanish/Italian) and on very short text
-            // (under ~20 chars NLLanguageRecognizer is unreliable).
-            let detectedLanguage: String? = promoteToCode
-                ? nil
-                : Self.detectDominantLanguage(in: extractedText)
-
-            await self.persistExtractedText(extractedText, promoteToCode: promoteToCode,
-                                            language: detectedLanguage, forItemID: itemID,
-                                            imagePath: imagePath)
-        }
+        let settings = SettingsManager.shared
+        guard settings.enableAutoOCR, let directory = getImagesDirectory() else { return }
+        autoOCRQueue.enqueue(
+            itemID: itemID, imageURL: directory.appendingPathComponent(imagePath),
+            primaryHint: settings.appLanguage,
+            isValid: { [weak self] in
+                guard settings.enableAutoOCR, let item = self?.findEntity(for: itemID) else { return false }
+                return !item.isDeleted && !item.isEncrypted && item.contentType == "image" && item.content == imagePath
+            },
+            onResult: { [weak self] text in
+                guard let self else { return }
+                let result = await OCRScheduler.shared.classify(text)
+                guard !Task.isCancelled, settings.enableAutoOCR else { return }
+                persistExtractedText(text, promoteToCode: result.code, language: result.language,
+                                     forItemID: itemID, imagePath: imagePath)
+            }
+        )
     }
 
     /// Returns the short BCP-47-ish code NLLanguageRecognizer is
@@ -439,7 +413,7 @@ class ClipboardMonitor: ObservableObject {
     /// confidence because they're already script-unambiguous — the
     /// 0.5 bar is there for Latin-script disambiguation (Italian
     /// vs Spanish, etc.) and would unfairly drop short CJK samples.
-    nonisolated private static func detectDominantLanguage(in text: String) -> String? {
+    nonisolated static func detectDominantLanguage(in text: String) -> String? {
         guard text.count >= 10 else { return nil }
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(text)
@@ -464,7 +438,7 @@ class ClipboardMonitor: ObservableObject {
         if promoteToCode { item.isCode = true }
         if let language { item.detectedLanguage = language }
         scheduleSave()
-        if text.count >= AutoTitleService.minOCRLength {
+        if AutoTitleService.isEligible, text.count >= AutoTitleService.minOCRLength {
             AutoTitleService.shared.requestTitle(for: itemID)
         }
     }
@@ -1191,6 +1165,10 @@ class ClipboardMonitor: ObservableObject {
     /// counting keywords in real *syntactic context* (e.g. `func name(`,
     /// `if (`, `let x =`) and by subtracting points for prose.
     func isLikelyCode(_ text: String) -> Bool {
+        Self.classifyCode(text)
+    }
+
+    nonisolated static func classifyCode(_ text: String) -> Bool {
         // 4K is plenty to classify code vs prose, and keeps the dozen
         // regex passes cheap. This runs synchronously on the main
         // actor for every copy, so a 10K window on a big paste was a
