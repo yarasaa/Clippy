@@ -23,6 +23,7 @@ final class CaptureRegression: XCTestCase {
         let row = ClipboardItemEntity(context: context)
         row.id = UUID()
         row.contentType = "text"
+        row.isFavorite = false
         row.date = Date()
         row.content = half + "a" + half
         try context.save()
