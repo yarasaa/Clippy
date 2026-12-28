@@ -467,7 +467,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.0.17;
+				CURRENT_PROJECT_VERSION = 1.0.18;
 				DEVELOPMENT_TEAM = NDA9449T84;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -485,7 +485,7 @@
 				);
 				LSUIElement = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.5;
-				MARKETING_VERSION = 1.0.17;
+				MARKETING_VERSION = 1.0.18;
 				MTL_ENABLE_INDEX_STORE = YES;
 				MTL_LANGUAGE_REVISION = UseDeploymentTarget;
 				NSApplicationSupportsAutomaticTermination = YES;
@@ -515,7 +515,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.0.17;
+				CURRENT_PROJECT_VERSION = 1.0.18;
 				DEVELOPMENT_TEAM = NDA9449T84;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -533,7 +533,7 @@
 				);
 				LSUIElement = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.5;
-				MARKETING_VERSION = 1.0.17;
+				MARKETING_VERSION = 1.0.18;
 				MTL_ENABLE_INDEX_STORE = YES;
 				MTL_LANGUAGE_REVISION = UseDeploymentTarget;
 				NSApplicationSupportsAutomaticTermination = YES;
