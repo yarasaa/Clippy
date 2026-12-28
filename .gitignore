@@ -17,3 +17,5 @@ Pods/
 
 # macOS
 .DS_Store
+
+.claude
