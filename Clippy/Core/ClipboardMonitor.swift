@@ -1340,6 +1340,29 @@ class ClipboardMonitor: ObservableObject {
         }
     }
 
+    /// Test the old keyword as well so clearing a trigger invalidates the cache.
+    /// Read only the keyword on deletions, never the potentially large content.
+    static func needsKeywordRefresh(_ context: NSManagedObjectContext) -> Bool {
+        func hasKeyword(_ object: NSManagedObject) -> Bool {
+            guard let row = object as? ClipboardItemEntity else { return false }
+            return row.keyword?.isEmpty == false
+        }
+        if context.insertedObjects.contains(where: hasKeyword) { return true }
+        for object in context.deletedObjects where object is ClipboardItemEntity {
+            let previous = object.committedValues(forKeys: ["keyword"])["keyword"] as? String
+            if previous?.isEmpty == false { return true }
+        }
+        for object in context.updatedObjects where object is ClipboardItemEntity {
+            let changes = object.changedValues()
+            if changes["keyword"] != nil { return true }
+            if hasKeyword(object),
+               ["content", "category", "applicationRules", "isEncrypted"].contains(where: { changes[$0] != nil }) {
+                return true
+            }
+        }
+        return false
+    }
+
     func saveContext() {
         saveTask?.cancel()
         saveTask = nil
@@ -1347,9 +1370,12 @@ class ClipboardMonitor: ObservableObject {
         guard viewContext.hasChanges else { return }
 
         let insertedCount = viewContext.insertedObjects.count
+        let refreshKeywords = Self.needsKeywordRefresh(viewContext)
         do {
             try viewContext.save()
-            NotificationCenter.default.post(name: .keywordsDidChange, object: nil)
+            if refreshKeywords {
+                NotificationCenter.default.post(name: .keywordsDidChange, object: nil)
+            }
             if insertedCount > 0, viewContext === PersistenceController.shared.container.viewContext {
                 HistoryPruner.shared.notifyInsert(count: insertedCount)
             }

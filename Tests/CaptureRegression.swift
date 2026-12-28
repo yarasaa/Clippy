@@ -31,6 +31,33 @@ final class CaptureRegression: XCTestCase {
     }
 
     @MainActor
+    func testOnlyRelevantSnippetEditsInvalidateKeywordCache() throws {
+        let store = PersistenceController(inMemory: true)
+        let context = store.container.viewContext
+        let row = ClipboardItemEntity(context: context)
+        row.contentType = "text"
+        row.content = "plain"
+        row.id = UUID()
+        XCTAssertFalse(ClipboardMonitor.needsKeywordRefresh(context))
+        row.keyword = ";note"
+        XCTAssertTrue(ClipboardMonitor.needsKeywordRefresh(context))
+        try context.save()
+        row.usageCount += 1
+        XCTAssertFalse(ClipboardMonitor.needsKeywordRefresh(context))
+        row.content = "changed"
+        XCTAssertTrue(ClipboardMonitor.needsKeywordRefresh(context))
+        try context.save()
+        row.isEncrypted = true
+        XCTAssertTrue(ClipboardMonitor.needsKeywordRefresh(context))
+        try context.save()
+        row.keyword = nil
+        XCTAssertTrue(ClipboardMonitor.needsKeywordRefresh(context))
+        context.rollback()
+        context.delete(row)
+        XCTAssertTrue(ClipboardMonitor.needsKeywordRefresh(context))
+    }
+
+    @MainActor
     func testStopCommitsPendingChanges() throws {
         let store = PersistenceController(inMemory: true)
         let context = store.container.viewContext
