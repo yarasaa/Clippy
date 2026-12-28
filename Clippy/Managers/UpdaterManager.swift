@@ -51,6 +51,47 @@ final class UpdaterManager: NSObject, ObservableObject {
     @Published private(set) var canCheckForUpdates = false
     @Published private(set) var lastCheckDate: Date?
 
+    // MARK: - In-panel update strip
+    //
+    // The quiet notification and the menu-bar dot were easy to miss, so a
+    // found update also shows as a strip at the top of the panel, which
+    // people open many times a day. It stays until the update is installed,
+    // skipped or postponed in Sparkle's window; × hides it for a few days
+    // (the dot stays), after which it comes back.
+
+    /// Version a background check found that is waiting for the user.
+    @Published private(set) var pendingUpdateVersion: String?
+
+    private let bannerDismissedVersionKey = "updateBannerDismissedVersion"
+    private let bannerDismissedAtKey = "updateBannerDismissedAt"
+    private let bannerSnooze: TimeInterval = 3 * 86_400
+
+    var shouldShowUpdateBanner: Bool {
+        guard let version = pendingUpdateVersion else { return false }
+        let defaults = UserDefaults.standard
+        if defaults.string(forKey: bannerDismissedVersionKey) == version,
+           let dismissedAt = defaults.object(forKey: bannerDismissedAtKey) as? Date,
+           Date().timeIntervalSince(dismissedAt) < bannerSnooze {
+            return false
+        }
+        return true
+    }
+
+    /// × on the strip: hide this version's strip for `bannerSnooze`.
+    func dismissUpdateBanner() {
+        guard let version = pendingUpdateVersion else { return }
+        UserDefaults.standard.set(version, forKey: bannerDismissedVersionKey)
+        UserDefaults.standard.set(Date(), forKey: bannerDismissedAtKey)
+        objectWillChange.send()
+    }
+
+    /// "Update" on the strip: close the panel so Sparkle's window isn't
+    /// under it, then bring up the update that is already waiting.
+    func showPendingUpdate() {
+        NotificationCenter.default.post(name: .closeClippyPopover, object: nil)
+        checkForUpdates()
+    }
+
     // MARK: - Check frequency (issue #10)
     //
     // The user can choose how often Sparkle checks in the background —
@@ -121,6 +162,15 @@ final class UpdaterManager: NSObject, ObservableObject {
             .publisher(for: \.canCheckForUpdates)
             .receive(on: DispatchQueue.main)
             .assign(to: &$canCheckForUpdates)
+
+        #if DEBUG
+        // Preview the strip without a real release:
+        //   defaults write com.yarasa.Clippy.dev debugFakeUpdateVersion 1.0.18
+        // and remove it again with `defaults delete … debugFakeUpdateVersion`.
+        if let fake = UserDefaults.standard.string(forKey: "debugFakeUpdateVersion"), !fake.isEmpty {
+            self.pendingUpdateVersion = fake
+        }
+        #endif
 
         // Seed once; Sparkle doesn't publish lastUpdateCheckDate changes,
         // so we poll whenever the user triggers a check.
@@ -250,12 +300,15 @@ final class UpdaterManager: NSObject, ObservableObject {
         }
         // Persistent visual cue on the menu-bar icon.
         NotificationCenter.default.post(name: .clippyUpdateAvailable, object: nil)
+        // And the strip at the top of the panel.
+        pendingUpdateVersion = update.displayVersionString
     }
 
     private func clearUpdateNotification() {
         UNUserNotificationCenter.current()
             .removeDeliveredNotifications(withIdentifiers: [updateNotificationID])
         NotificationCenter.default.post(name: .clippyUpdateCleared, object: nil)
+        pendingUpdateVersion = nil
     }
 }
 
@@ -280,12 +333,17 @@ extension UpdaterManager: SPUStandardUserDriverDelegate {
     /// Fires right before an update would be shown. When the check was a
     /// background one (`!state.userInitiated`) and the standard driver
     /// isn't taking over, we post our own gentle notification + badge.
+    ///
+    /// `handleShowingUpdate` is true when Sparkle is about to show its own
+    /// update window (we returned true above, in immediate focus). The
+    /// reminder used to be posted then too, so the same update arrived
+    /// twice: the window plus a notification and badge.
     nonisolated func standardUserDriverWillHandleShowingUpdate(
         _ handleShowingUpdate: Bool,
         forUpdate update: SUAppcastItem,
         state: SPUUserUpdateState
     ) {
-        guard !state.userInitiated else { return }
+        guard !handleShowingUpdate, !state.userInitiated else { return }
         Task { @MainActor in
             self.postUpdateNotification(for: update)
         }

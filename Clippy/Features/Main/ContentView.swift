@@ -50,6 +50,8 @@ struct ContentView: View {
 
     @EnvironmentObject var settings: SettingsManager
     @Environment(\.colorScheme) private var scheme
+    /// Drives the update strip under the header.
+    @ObservedObject private var updater = UpdaterManager.shared
 
     enum Tab: Hashable, CaseIterable {
         case history, code, images, snippets, favorites
@@ -129,6 +131,9 @@ struct ContentView: View {
                 Text("This deletes every history item — text, code and images — including anything in tabs you've hidden. Snippets, pinned, starred and locked items are kept. This can't be undone.")
             }
 
+            // "Clippy x.y.z is available" — see UpdaterManager.
+            updateBanner
+
             // Answer panel for "Ask your clipboard". Sits directly under
             // the header so the answer reads as a response to the question
             // still shown in the search field.
@@ -202,6 +207,58 @@ struct ContentView: View {
             let name = note.userInfo?["appName"] as? String
             sourceAppFilter = (bundle?.isEmpty == false) ? bundle : nil
             sourceAppFilterName = (name?.isEmpty == false) ? name : nil
+        }
+    }
+
+    /// A found update, in the same form as the template suggestion below.
+    @ViewBuilder
+    private var updateBanner: some View {
+        if updater.shouldShowUpdateBanner, let version = updater.pendingUpdateVersion {
+            HStack(spacing: Ember.Space.sm) {
+                Image(systemName: "arrow.down.circle")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(Ember.Palette.amber)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Clippy \(version) is available")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(Ember.primaryText(scheme))
+                    Text("See what’s new and update in one click.")
+                        .font(.system(size: 10))
+                        .foregroundColor(Ember.secondaryText(scheme))
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 4)
+
+                Button {
+                    updater.showPendingUpdate()
+                } label: {
+                    Text("Update")
+                        .font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Ember.Palette.amber))
+                        .foregroundColor(.white)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    withAnimation { updater.dismissUpdateBanner() }
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundColor(Ember.tertiaryText(scheme))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Hide for 3 days")
+                .help("Hide for 3 days — the menu bar dot stays")
+            }
+            .padding(.horizontal, Ember.Space.md)
+            .padding(.vertical, 7)
+            .background(Ember.Palette.amber.opacity(0.08))
+            .overlay(alignment: .bottom) { Divider().opacity(0.2) }
+            .transition(.move(edge: .top).combined(with: .opacity))
         }
     }
 
