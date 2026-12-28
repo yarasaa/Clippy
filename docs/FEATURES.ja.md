@@ -1,84 +1,14 @@
-# Clippy
+# Clippyの機能
 
-> macOS用の温かくパワフルなクリップボードマネージャー。カードベースの履歴、
-> スマートなコンテンツ検出、内蔵スクリーンショットエディター、Dockプレビュー、
-> AI駆動のテキスト変換 — すべてローカル、オープンソース、無料。
+Clippyでできることを詳しく紹介します。概要とダウンロードは [README](README.ja.md) をご覧ください。
 
-<p align="center">
-  <img src="docs/screenshots/01-main-popover.png" alt="Clippy メインポップオーバー" width="420">
-</p>
+**🌐** [English](FEATURES.md) · [Türkçe](FEATURES.tr.md) · [日本語](FEATURES.ja.md) · [简体中文](FEATURES.zh.md)
 
-<p align="center">
-  <a href="https://github.com/yarasaa/Clippy/releases/latest">
-    <img src="https://img.shields.io/github/v/release/yarasaa/Clippy?label=download&style=flat-square&color=E8833A" alt="最新リリース">
-  </a>
-  <a href="https://github.com/yarasaa/Clippy/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/yarasaa/Clippy?style=flat-square&color=E8833A" alt="ライセンス">
-  </a>
-  <img src="https://img.shields.io/badge/macOS-13%2B-E8833A?style=flat-square" alt="macOS 13+">
-  <a href="https://buymeacoffee.com/12hrsofficp">
-    <img src="https://img.shields.io/badge/buy%20me%20a-coffee-E8833A?style=flat-square" alt="コーヒーを買う">
-  </a>
-</p>
-
-**🌐** [English](README.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh.md)
-
-> 🌐 This is a translation of the [canonical English README](README.md).
-> The app's UI is currently in English — Clippy uses minimal, icon-rich
-> labels that are easy to follow regardless of your language.
-
-> **1.0.14の新機能** — 普通の言葉でクリップボードに質問、画面の任意の範囲から
-> テキストを取得、再利用できるテンプレート、そして本格的なキーボード操作。
-> [変更点を見る →](https://github.com/yarasaa/Clippy/releases/latest)
-
-**目次** — [Clippyを選ぶ理由](#clippyを選ぶ理由) · [機能](#-機能一覧) · [主要機能](#主要機能) · [設定](#設定) · [インストール](#インストール) · [ショートカット](#キーボードショートカット) · [プライバシー](#プライバシー)
+**目次** — [機能](#機能) · [設定](#設定) · [キーボードショートカット](#キーボードショートカット) · [プライバシー](#プライバシー) · [初回起動](#初回起動)
 
 ---
 
-## Clippyを選ぶ理由
-
-コピーしたもの — テキスト、画像、コード、カラー、URL — は通常、
-クリップボードに一瞬だけ残ってすぐ消えてしまいます。Clippyはそれらを
-すべて保持します。メニューバーに美しい履歴として並べ、検索、スター、
-ピン留め、ホットキーでの貼り付けができます。
-
-さらに一歩進んで、普通の言葉で質問したり、スクリーンショットや画面の
-任意の範囲からテキストを取り出したり、画像に注釈を付けたり、ファイルを
-変換したり、ローカル/クラウドAIでテキストを変換したりできます。
-
-すべて**あなたのMacの中だけ**で完結します。アカウント登録なし。
-クラウド送信なし。テレメトリなし。
-
-## ✨ 機能一覧
-
-| | |
-|---|---|
-| 📋 **スマートなクリップボード履歴** — テキスト、URL、カラー、JSON、コード、画像のコンテンツ認識プレビュー | <img src="docs/screenshots/01-main-popover.png" width="280"> |
-| 💬 **クリップボードに質問** — 「あの電話番号は？」普通の言葉で聞けば、出典付きで答えが返る | <img src="docs/screenshots/32-ask.png" width="280"> |
-| 🔍 **検索できるスクリーンショット** — 自動OCRがすべての画像をデバイス上で読み取り、画像で*見ただけ*のテキストも検索できる | <img src="docs/screenshots/27-searchable-ocr.png" width="280"> |
-| 🎯 **スマート検出** — 電話番号、メール、日付、住所、機密データ（カード、IBAN、APIキー）がワンタップの操作に | <img src="docs/screenshots/28-ocr-badges.png" width="280"> |
-| ✍️ **スクリーンショットエディター** — Studio Bar、コンテキスト対応Inspector、20以上の注釈ツール | <img src="docs/screenshots/14-editor.png" width="280"> |
-| ⚡ **Quick Preview** — ホットキーでフローティングオーバーレイから最近のアイテムを貼り付け | <img src="docs/screenshots/13-quick-preview.png" width="280"> |
-| ✨ **AI変換** — 要約、翻訳、文法修正、コード説明。Ollamaでローカル、またはクラウド | <img src="docs/screenshots/09-ai-menu.png" width="280"> |
-| 🪟 **Dockプレビュー** — Windows 11風のサムネイル、ライブストリーミングと番号バッジ | <img src="docs/screenshots/17-dock-preview.png" width="280"> |
-| 🧩 **自動展開スニペット** — キーワードで保存、どこでも呼び出し可能 | <img src="docs/screenshots/07-snippets-tab.png" width="280"> |
-
-### その他の機能
-
-- 🔎 **画面からテキスト取得** — ⇧⌘2 を押して画面の任意の範囲をドラッグすると、その中のテキストがクリップボードに入る
-- 📐 **テンプレート** — 繰り返しコピーするテキストをClippyが見つけ、再利用できるテンプレートへの変換を提案
-- 📱 **スマホに送る** — リンクがスキャンできるQRコードに
-- 🏷 **自動タイトル** — すべての項目に短く読みやすい名前が付く
-- 🔤 **Live Text** — 写真アプリのように、スクリーンショット上で直接テキストを選択
-- 🌍 **言語バッジ** — スクリーンショットに検出された言語のフラグが付く
-- 🎯 **ホバーアクション** — Paste、Star、Pin、AI変換が必要な瞬間に現れる
-- 🗂 **ファイルコンバーター** — 画像、ドキュメント、音声、動画、データ形式
-- 📦 **Shelf** — アプリ間で手元に置いておきたいファイル用の引き出し
-- 🔐 **暗号化アイテム** とタイプ別フィルター — 機密エントリをロック、タイプで絞り込み
-
----
-
-## 主要機能
+## 機能
 
 ### スマートなクリップボード履歴
 
@@ -92,13 +22,13 @@
 - **画像** は寸法情報付きのフルブリードサムネイル
 
 <p align="center">
-  <img src="docs/screenshots/01-main-popover.png" alt="混合コンテンツのメインポップオーバー" width="420">
+  <img src="screenshots/01-main-popover.png" alt="混合コンテンツのメインポップオーバー" width="420">
 </p>
 
 カードにホバーすると、変換、スター、ピン、貼り付けアクションが現れます。
 
 <p align="center">
-  <img src="docs/screenshots/02-card-hover.png" alt="カードのホバーアクション" width="420">
+  <img src="screenshots/02-card-hover.png" alt="カードのホバーアクション" width="420">
 </p>
 
 ### 💬 クリップボードに質問
@@ -111,10 +41,10 @@ Clippyは質問の意図を読み取り — 期間、コンテンツの種類、
 
 具体的な値はモデルに書き直させるのではなく、元のテキストから**そのまま**抽出されます。だから電話番号は、実際にコピーしたその番号です。
 
-Ollamaによるローカルモデルでも、クラウドのプロバイダーでも動作します。モデルが設定されていない場合はデバイス上のマッチングにフォールバックします。
+macOS 26ではApple Intelligenceによりデバイス上で動作し、Ollamaによるローカルモデルやクラウドのプロバイダーにも対応します。モデルが設定されていない場合はデバイス上のマッチングにフォールバックします。
 
 <p align="center">
-  <img src="docs/screenshots/32-ask.png" alt="クリップボード履歴についてClippyに質問する" width="420">
+  <img src="screenshots/32-ask.png" alt="クリップボード履歴についてClippyに質問する" width="420">
 </p>
 
 ### 🔍 検索できるスクリーンショット（自動OCR）
@@ -122,12 +52,12 @@ Ollamaによるローカルモデルでも、クラウドのプロバイダー�
 どんな画像でもコピーすれば、Clippyがバックグラウンドで中のテキストを読み取ります — デバイス上で、プライベートに、無料で。スクリーンショットで*見ただけ*の単語を検索すれば、すぐに出てきます。Apple Visionを使用し、**30以上の言語**を設定不要で自動認識します。
 
 <p align="center">
-  <img src="docs/screenshots/27-searchable-ocr.png" alt="OCRテキストでスクリーンショットを検索" width="420">
+  <img src="screenshots/27-searchable-ocr.png" alt="OCRテキストでスクリーンショットを検索" width="420">
 </p>
 
 ### 🔎 画面からテキスト取得
 
-**⇧⌘2** を押して画面の任意の範囲をドラッグすると、その中のテキストがそのままクリップボードに入ります。動画の中の文字、選択できないPDF、誰かに送られたスクリーンショット — 見えるものはコピーできます。選択範囲内のQRコードも読み取ります。
+**⌘⇧2** を押して画面の任意の範囲をドラッグすると、その中のテキストがそのままクリップボードに入ります。動画の中の文字、選択できないPDF、誰かに送られたスクリーンショット — 見えるものはコピーできます。選択範囲内のQRコードも読み取ります。
 
 こんなときに:
 
@@ -146,7 +76,7 @@ Clippyは**テキストとスクリーンショットの両方**から操作可�
 - **🔒 機密データ** — クレジットカード、IBAN、APIキー、TC kimlik を検出（チェックサム検証付き）。該当するテキスト項目はバッジから直接ロックできます
 
 <p align="center">
-  <img src="docs/screenshots/28-ocr-badges.png" alt="スクリーンショット上の操作バッジと暗号化の提案" width="420">
+  <img src="screenshots/28-ocr-badges.png" alt="スクリーンショット上の操作バッジと暗号化の提案" width="420">
 </p>
 
 ### スクリーンショットエディター — "Studio"
@@ -156,7 +86,7 @@ Clippyは**テキストとスクリーンショットの両方**から操作可�
 ツールのプロパティ、または選択された注釈の詳細を表示します。
 
 <p align="center">
-  <img src="docs/screenshots/14-editor.png" alt="Inspector付きスクリーンショットエディター" width="720">
+  <img src="screenshots/14-editor.png" alt="Inspector付きスクリーンショットエディター" width="720">
 </p>
 
 20以上のツール、すべてライブ構成可能:
@@ -177,7 +107,7 @@ Quick Previewホットキー (デフォルト **⌘⌥V**) をどこでも押す
 `esc` で閉じる。
 
 <p align="center">
-  <img src="docs/screenshots/13-quick-preview.png" alt="Quick Previewオーバーレイ" width="380">
+  <img src="screenshots/13-quick-preview.png" alt="Quick Previewオーバーレイ" width="380">
 </p>
 
 ### AIテキスト変換
@@ -194,14 +124,14 @@ Quick Previewホットキー (デフォルト **⌘⌥V**) をどこでも押す
 - **OpenAI**、**Anthropic**、**Google Gemini** — 自分のAPIキー
 
 <p align="center">
-  <img src="docs/screenshots/30-apple-intelligence.png" alt="Apple Intelligenceを選択したAI設定 — オンデバイスモデル準備完了" width="520">
+  <img src="screenshots/30-apple-intelligence.png" alt="Apple Intelligenceを選択したAI設定 — オンデバイスモデル準備完了" width="520">
 </p>
 
 内蔵テキストユーティリティも: Base64エンコード/デコード、大文字小文字変換、
 JSONフォーマット/ミニファイ、重複行削除、行結合。
 
 <p align="center">
-  <img src="docs/screenshots/09-ai-menu.png" alt="AIアクション付き変換メニュー" width="340">
+  <img src="screenshots/09-ai-menu.png" alt="AIアクション付き変換メニュー" width="340">
 </p>
 
 ### Dockプレビュー & アプリスイッチャー
@@ -211,7 +141,7 @@ Dockの任意のアプリにホバーしてWindows 11風のサムネイルを表
 ライブストリーミング。
 
 <p align="center">
-  <img src="docs/screenshots/17-dock-preview.png" alt="Dockプレビュー" width="520">
+  <img src="screenshots/17-dock-preview.png" alt="Dockプレビュー" width="520">
 </p>
 
 ### 自動展開スニペット
@@ -222,7 +152,7 @@ Macのどこでも `;keyword` と入力すると、Clippyがトリガーを検�
 使えます。
 
 <p align="center">
-  <img src="docs/screenshots/07-snippets-tab.png" alt="Snippetsタブ" width="420">
+  <img src="screenshots/07-snippets-tab.png" alt="Snippetsタブ" width="420">
 </p>
 
 各スニペットには専用の詳細ウィンドウがあります。キーワード、対象アプリ、
@@ -230,7 +160,7 @@ Macのどこでも `;keyword` と入力すると、Clippyがトリガーを検�
 一画面で確認できます。
 
 <p align="center">
-  <img src="docs/screenshots/24-snippet-detail.png" alt="テンプレートと使用状況統計を含むスニペット詳細ウィンドウ" width="640">
+  <img src="screenshots/24-snippet-detail.png" alt="テンプレートと使用状況統計を含むスニペット詳細ウィンドウ" width="640">
 </p>
 
 **動的プレースホルダー** — 貼り付けの瞬間に自動で解決されます:
@@ -267,7 +197,7 @@ Macのどこでも `;keyword` と入力すると、Clippyがトリガーを検�
 挿入されます。
 
 <p align="center">
-  <img src="docs/screenshots/25-snippet-parameter-dialog.png" alt="ライブプレビュー付きパラメータ入力ダイアログ" width="440">
+  <img src="screenshots/25-snippet-parameter-dialog.png" alt="ライブプレビュー付きパラメータ入力ダイアログ" width="440">
 </p>
 
 サポートされるパラメータタイプ:
@@ -280,7 +210,7 @@ Macのどこでも `;keyword` と入力すると、Clippyがトリガーを検�
 変更するだけで、すべてのスニペットが新しい値を自動的に反映します。
 
 <p align="center">
-  <img src="docs/screenshots/26-snippet-variables.png" alt="Settingsのカスタムスニペット変数" width="640">
+  <img src="screenshots/26-snippet-variables.png" alt="Settingsのカスタムスニペット変数" width="640">
 </p>
 
 **アプリ別スコープ** — スニペットを特定のアプリ (例: Mail + Outlook) に
@@ -293,7 +223,7 @@ Macのどこでも `;keyword` と入力すると、Clippyがトリガーを検�
 inspectorからよく使うスニペットを一目で確認できます。
 
 <p align="center">
-  <img src="docs/screenshots/07-snippets-tab.png" alt="Snippetsタブ" width="420">
+  <img src="screenshots/07-snippets-tab.png" alt="Snippetsタブ" width="420">
 </p>
 
 ### ライブ検索
@@ -303,7 +233,7 @@ inspectorからよく使うスニペットを一目で確認できます。
 常に何を検索しているか分かります。
 
 <p align="center">
-  <img src="docs/screenshots/03-search.png" alt="ライブ検索フィルタリング" width="420">
+  <img src="screenshots/03-search.png" alt="ライブ検索フィルタリング" width="420">
 </p>
 
 ### ピン留め & スター
@@ -312,13 +242,13 @@ inspectorからよく使うスニペットを一目で確認できます。
 失うことはありません — 機密項目用のClippyの **暗号化コンテンツ** も含めて。
 
 <p align="center">
-  <img src="docs/screenshots/04-pinned.png" alt="暗号化アイテム付きピン留めセクション" width="420">
+  <img src="screenshots/04-pinned.png" alt="暗号化アイテム付きピン留めセクション" width="420">
 </p>
 
 長期保存したいものをスターして、Starredタブでそれだけを表示。
 
 <p align="center">
-  <img src="docs/screenshots/05-starred.png" alt="Starredタブ" width="420">
+  <img src="screenshots/05-starred.png" alt="Starredタブ" width="420">
 </p>
 
 ### タイプ別フィルター
@@ -327,7 +257,7 @@ inspectorからよく使うスニペットを一目で確認できます。
 **Images**、Snippets、Starred。
 
 <p align="center">
-  <img src="docs/screenshots/06-images-tab.png" alt="画像のみのタブ" width="420">
+  <img src="screenshots/06-images-tab.png" alt="画像のみのタブ" width="420">
 </p>
 
 ### 右クリックのパワーメニュー
@@ -336,7 +266,7 @@ inspectorからよく使うスニペットを一目で確認できます。
 カラー形式変換、スター、ピン、暗号化、画像結合、削除。
 
 <p align="center">
-  <img src="docs/screenshots/08-context-menu.png" alt="右クリックコンテキストメニュー" width="360">
+  <img src="screenshots/08-context-menu.png" alt="右クリックコンテキストメニュー" width="360">
 </p>
 
 ### 詳細ウィンドウ — アクションレール + インスペクター
@@ -346,21 +276,21 @@ inspectorからよく使うスニペットを一目で確認できます。
 右: コンテキスト対応インスペクター (キーワード、アプリスコープ、使用統計)。
 
 <p align="center">
-  <img src="docs/screenshots/10-detail-url.png" alt="URL詳細ウィンドウ" width="520">
+  <img src="screenshots/10-detail-url.png" alt="URL詳細ウィンドウ" width="520">
 </p>
 
 コンテンツタイプによって異なる表示 — JSONはツリービュー、Valid JSONバッジ、
 Raw切替ボタン付き。
 
 <p align="center">
-  <img src="docs/screenshots/11-detail-json.png" alt="JSON詳細ビュー" width="520">
+  <img src="screenshots/11-detail-json.png" alt="JSON詳細ビュー" width="520">
 </p>
 
 カラーには専用カード: 光るスウォッチとHEX、RGB、HSL間を変換するワンタップ
 Copyメニュー。
 
 <p align="center">
-  <img src="docs/screenshots/12-detail-color.png" alt="カラー詳細ビュー" width="520">
+  <img src="screenshots/12-detail-color.png" alt="カラー詳細ビュー" width="520">
 </p>
 
 ### 🏷 自動タイトル
@@ -372,11 +302,11 @@ Copyメニュー。
 どんなスクリーンショットも詳細ウィンドウで開き、**画像上で直接**テキストを選択 — 写真アプリと同じように。コピーしたり、リンクをタップしたり。言語フラグでClippyが検出した言語が一目でわかります。
 
 <p align="center">
-  <img src="docs/screenshots/29-live-text.png" alt="Live Textでスクリーンショット上のテキストを選択" width="640">
+  <img src="screenshots/29-live-text.png" alt="Live Textでスクリーンショット上のテキストを選択" width="640">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/31-language-badge.png" alt="検出された言語フラグでタグ付けされたスクリーンショット" width="420">
+  <img src="screenshots/31-language-badge.png" alt="検出された言語フラグでタグ付けされたスクリーンショット" width="420">
 </p>
 
 ### 🧩 テンプレート
@@ -401,7 +331,7 @@ INV-{番号} · {会社} · €{金額} · due {日付}
 リンクを右クリック →**スマホに送る**。QRコードが表示されるので、カメラを向けるだけで向こうで開きます。ペアリングも、アカウントも、ネットワーク経由のやり取りも不要です。
 
 <p align="center">
-  <img src="docs/screenshots/35-send-to-phone.png" alt="リンクをスマホに送るQRコード" width="420">
+  <img src="screenshots/35-send-to-phone.png" alt="リンクをスマホに送るQRコード" width="420">
 </p>
 
 ### ファイルコンバーター
@@ -415,7 +345,7 @@ INV-{番号} · {会社} · €{金額} · due {日付}
 - **データ:** JSON、YAML、XML、CSV、PLIST
 
 <p align="center">
-  <img src="docs/screenshots/16-file-converter.png" alt="ファイルコンバーター" width="640">
+  <img src="screenshots/16-file-converter.png" alt="ファイルコンバーター" width="640">
 </p>
 
 ### Shelf
@@ -426,10 +356,18 @@ INV-{番号} · {会社} · €{金額} · due {日付}
 画像サイズ) と一括操作に対応しています。
 
 <p align="center">
-  <img src="docs/screenshots/15-shelf.png" alt="Shelfウィンドウ" width="520">
+  <img src="screenshots/15-shelf.png" alt="Shelfウィンドウ" width="520">
 </p>
 
 ---
+
+### 🌍 言語バッジ
+
+スクリーンショットには、Clippyが検出した言語のフラグが付きます（🇹🇷 🇺🇸 🇯🇵 …）。
+
+<p align="center">
+  <img src="screenshots/31-language-badge.png" alt="スクリーンショットの言語バッジ" width="420">
+</p>
 
 ## 設定
 
@@ -441,7 +379,7 @@ General、Features、AI、Shortcuts、Snippets、Windows、Privacy、About。
 ログイン時に起動、テーマ、ポップオーバーサイズ、表示タブ、自動更新チェック。
 
 <p align="center">
-  <img src="docs/screenshots/19-settings-general.png" alt="Settings → General" width="520">
+  <img src="screenshots/19-settings-general.png" alt="Settings → General" width="520">
 </p>
 
 ### Features
@@ -451,7 +389,7 @@ General、Features、AI、Shortcuts、Snippets、Windows、Privacy、About。
 Quick Preview。
 
 <p align="center">
-  <img src="docs/screenshots/20-settings-features.png" alt="Settings → Features" width="520">
+  <img src="screenshots/20-settings-features.png" alt="Settings → Features" width="520">
 </p>
 
 ### AI
@@ -461,7 +399,7 @@ Quick Preview。
 カードで提供する内容を正確に示します。
 
 <p align="center">
-  <img src="docs/screenshots/21-settings-ai.png" alt="Settings → AI" width="520">
+  <img src="screenshots/21-settings-ai.png" alt="Settings → AI" width="520">
 </p>
 
 ### Shortcuts
@@ -470,7 +408,7 @@ Quick Preview。
 Sequential Copy/Paste、Clear Queue、Screenshot、App Switcher。
 
 <p align="center">
-  <img src="docs/screenshots/22-settings-shortcuts.png" alt="Settings → Shortcuts" width="520">
+  <img src="screenshots/22-settings-shortcuts.png" alt="Settings → Shortcuts" width="520">
 </p>
 
 ### Windows (Dockプレビュー)
@@ -479,41 +417,8 @@ Dockプレビューを調整: アニメーションスタイル、プレビュ�
 トラックパッドジェスチャー、ウィンドウキャッシュ、最大キャッシュサイズ。
 
 <p align="center">
-  <img src="docs/screenshots/23-settings-windows.png" alt="Settings → Windows" width="520">
+  <img src="screenshots/23-settings-windows.png" alt="Settings → Windows" width="520">
 </p>
-
----
-
-## インストール
-
-### DMGをダウンロード
-
-1. **[Releases](https://github.com/yarasaa/Clippy/releases/latest)** から最新の `.dmg` を取得
-2. ダブルクリックして **Clippy.app** を `/Applications` にドラッグ
-3. 起動 — 短いオンボーディングがセットアップを案内します
-
-<p align="center">
-  <img src="docs/screenshots/18-onboarding.png" alt="オンボーディング" width="420">
-</p>
-
-### 自動更新
-
-Clippyには [Sparkle](https://sparkle-project.org/) が同梱されています。
-新しいバージョンは24時間ごとにバックグラウンドでチェックされるか、
-**Settings → General → Check Now** で手動チェック。更新は暗号的に
-署名されているため (EdDSA)、本物のClippyだけがあなたのインストールに
-更新をプッシュできます。
-
-### ソースからビルド
-
-```bash
-git clone https://github.com/yarasaa/Clippy.git
-cd Clippy
-open Clippy.xcodeproj
-# Xcodeで Product → Run (⌘R)
-```
-
-要件: macOS 13+、Xcode 16+、Swift 5.9+。
 
 ---
 
@@ -529,7 +434,7 @@ open Clippy.xcodeproj
 | Sequential Copy | `⌘⇧C` |
 | Sequential Paste | `⌘⇧V` (上書き) |
 | スクリーンショット撮影 | `⌘⇧S` |
-| 画面からテキスト取得 | `⇧⌘2` |
+| 画面からテキスト取得 | `⌘⇧2` |
 | App Switcher | `⌘⇥` (有効時) |
 
 ### ポップオーバー内
@@ -569,41 +474,12 @@ Clippyはすべてをあなたのユーザーアカウント下のMac、CoreData
   画像ファイル自体が暗号化されます — ディスク上のファイルは読めなくなり、
   サムネイルも保持されません。
 
-完全な内訳は [PRIVACY.md](PRIVACY.md) (近日公開) をご覧ください。
-
 ---
 
-## 貢献
+## 初回起動
 
-Clippyはオープンソースで、コミュニティからの貢献を歓迎します。
-
-- バグ / 機能リクエスト: [GitHub Issues](https://github.com/yarasaa/Clippy/issues)
-- コード貢献: fork、branch、`main` へのPR
-- 大きな変更: まずissueを開いて方向性を議論
-
-リリース (メンテナーのみ) — [docs/SPARKLE_SETUP.md](docs/SPARKLE_SETUP.md) を参照。
-
----
-
-## クレジット
-
-- **Sparkle** — 自動更新フレームワーク
-- **HotKey** — グローバルキーボードショートカット
-- **Ollama**、**OpenAI**、**Anthropic**、**Google** — AIアクセス
-- バグを報告し、ビルドをテストし、Ember再設計を推進してくれたすべての方々
-
-## サポート
-
-Clippyがあなたの生活を楽にしているなら、コーヒー一杯で継続できます:
+**Clippy.app** をアプリケーションフォルダにドラッグして起動すると、短いオンボーディングがセットアップを案内します。
 
 <p align="center">
-  <a href="https://buymeacoffee.com/12hrsofficp">
-    <img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee" height="41">
-  </a>
+  <img src="screenshots/18-onboarding.png" alt="オンボーディング" width="420">
 </p>
-
----
-
-## ライセンス
-
-MIT — [LICENSE](LICENSE) を参照。

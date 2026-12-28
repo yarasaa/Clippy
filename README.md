@@ -26,7 +26,7 @@ Free, open source, and nothing you copy leaves your Mac.
   · Free · macOS 13 or later · Signed and notarized by Apple
 </p>
 
-**🌐** [English](README.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh.md)
+**🌐** [English](README.md) · [Türkçe](docs/README.tr.md) · [日本語](docs/README.ja.md) · [简体中文](docs/README.zh.md)
 
 ---
 
@@ -84,7 +84,7 @@ macOS 26, or with Ollama or your own API key.
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/14-editor.png" alt="Screenshot editor" width="260"> | <img src="docs/screenshots/13-quick-preview.png" alt="Quick Preview overlay" width="260"> | <img src="docs/screenshots/17-dock-preview.png" alt="Dock Preview thumbnails" width="260"> |
 
-**Every feature in detail → [FEATURES.md](FEATURES.md)**
+**Every feature in detail → [FEATURES.md](docs/FEATURES.md)**
 
 ---
 

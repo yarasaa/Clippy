@@ -1,7 +1,9 @@
 # Clippy features
 
 Everything Clippy can do, in detail. For the short version and the download,
-see the [README](README.md).
+see the [README](../README.md).
+
+**🌐** [English](FEATURES.md) · [Türkçe](FEATURES.tr.md) · [日本語](FEATURES.ja.md) · [简体中文](FEATURES.zh.md)
 
 **Contents** — [Features](#features) · [Settings](#settings) · [Keyboard shortcuts](#keyboard-shortcuts) · [Privacy](#privacy) · [First launch](#first-launch)
 
@@ -21,13 +23,13 @@ Every copy is captured and rendered intelligently:
 - **Images** display as full-bleed thumbnails with dimensions
 
 <p align="center">
-  <img src="docs/screenshots/01-main-popover.png" alt="Main popover with mixed content" width="420">
+  <img src="screenshots/01-main-popover.png" alt="Main popover with mixed content" width="420">
 </p>
 
 Hover any card to reveal transform, star, pin, and paste actions.
 
 <p align="center">
-  <img src="docs/screenshots/02-card-hover.png" alt="Hover actions on a card" width="420">
+  <img src="screenshots/02-card-hover.png" alt="Hover actions on a card" width="420">
 </p>
 
 ### 💬 Ask your clipboard
@@ -49,7 +51,7 @@ through Ollama, or with a cloud provider, and falls back to on-device
 matching when no model is configured.
 
 <p align="center">
-  <img src="docs/screenshots/32-ask.png" alt="Asking Clippy a question about clipboard history" width="420">
+  <img src="screenshots/32-ask.png" alt="Asking Clippy a question about clipboard history" width="420">
 </p>
 
 ### 🔍 Searchable screenshots (Auto-OCR)
@@ -57,7 +59,7 @@ matching when no model is configured.
 Copy any image and Clippy reads the text inside it in the background — on-device, private, and free. Search for a word you only ever *saw* in a screenshot and it comes right up. Powered by Apple Vision, it recognizes **30+ languages** automatically with no setup.
 
 <p align="center">
-  <img src="docs/screenshots/27-searchable-ocr.png" alt="Searching screenshots by their OCR text" width="420">
+  <img src="screenshots/27-searchable-ocr.png" alt="Searching screenshots by their OCR text" width="420">
 </p>
 
 ### 🔎 Screen Text Grab
@@ -84,7 +86,7 @@ Clippy spots actionable content — in both **text and screenshots** — and tur
 - **🔒 Sensitive data** — credit cards, IBANs, API keys, and TC kimlik are detected (with checksum validation), and text items carrying one can be locked straight from the badge
 
 <p align="center">
-  <img src="docs/screenshots/28-ocr-badges.png" alt="Actionable badges on a screenshot, with the encrypt suggestion" width="420">
+  <img src="screenshots/28-ocr-badges.png" alt="Actionable badges on a screenshot, with the encrypt suggestion" width="420">
 </p>
 
 ### Screenshot editor — "Studio"
@@ -95,7 +97,7 @@ shows either the active tool's properties or the selected annotation's
 details.
 
 <p align="center">
-  <img src="docs/screenshots/14-editor.png" alt="Screenshot editor with Inspector" width="720">
+  <img src="screenshots/14-editor.png" alt="Screenshot editor with Inspector" width="720">
 </p>
 
 20+ tools, every one of them configurable live:
@@ -116,7 +118,7 @@ Hit the Quick Preview hotkey (default **⌘⌥V**) anywhere to see the last
 navigate, `esc` dismisses.
 
 <p align="center">
-  <img src="docs/screenshots/13-quick-preview.png" alt="Quick Preview overlay" width="380">
+  <img src="screenshots/13-quick-preview.png" alt="Quick Preview overlay" width="380">
 </p>
 
 ### AI text transformations
@@ -134,14 +136,14 @@ Choose your provider:
 - **OpenAI**, **Anthropic**, **Google Gemini** — bring-your-own-key
 
 <p align="center">
-  <img src="docs/screenshots/30-apple-intelligence.png" alt="AI settings with Apple Intelligence selected — on-device model ready" width="520">
+  <img src="screenshots/30-apple-intelligence.png" alt="AI settings with Apple Intelligence selected — on-device model ready" width="520">
 </p>
 
 There are text utilities built-in too: Base64 encode/decode, case
 conversion, JSON format/minify, duplicate-line removal, line joining.
 
 <p align="center">
-  <img src="docs/screenshots/09-ai-menu.png" alt="Transform menu with AI actions" width="340">
+  <img src="screenshots/09-ai-menu.png" alt="Transform menu with AI actions" width="340">
 </p>
 
 ### Dock Preview & App Switcher
@@ -151,7 +153,7 @@ numbered keyboard hints, inline title bars, and (optionally) live
 streaming at 5 FPS.
 
 <p align="center">
-  <img src="docs/screenshots/17-dock-preview.png" alt="Dock preview" width="520">
+  <img src="screenshots/17-dock-preview.png" alt="Dock preview" width="520">
 </p>
 
 ### Snippets that type themselves
@@ -161,14 +163,14 @@ anywhere on your Mac — Clippy detects the trigger, deletes it, and
 pastes the expanded content. Think TextExpander, but built in and free.
 
 <p align="center">
-  <img src="docs/screenshots/07-snippets-tab.png" alt="Snippets tab" width="420">
+  <img src="screenshots/07-snippets-tab.png" alt="Snippets tab" width="420">
 </p>
 
 Each snippet gets its own detail window: keyword, app scope, template
 body, and live usage stats (how many times fired, last used).
 
 <p align="center">
-  <img src="docs/screenshots/24-snippet-detail.png" alt="Snippet detail window with template and usage stats" width="640">
+  <img src="screenshots/24-snippet-detail.png" alt="Snippet detail window with template and usage stats" width="640">
 </p>
 
 **Dynamic placeholders** — resolved automatically at paste time:
@@ -205,7 +207,7 @@ Press **Paste** — every placeholder is replaced inline and inserted
 into the focused app.
 
 <p align="center">
-  <img src="docs/screenshots/25-snippet-parameter-dialog.png" alt="Parameter input dialog with live preview" width="440">
+  <img src="screenshots/25-snippet-parameter-dialog.png" alt="Parameter input dialog with live preview" width="440">
 </p>
 
 Supported parameter types:
@@ -218,7 +220,7 @@ Supported parameter types:
 variable once, every snippet picks up the new value.
 
 <p align="center">
-  <img src="docs/screenshots/26-snippet-variables.png" alt="Custom snippet variables in Settings" width="640">
+  <img src="screenshots/26-snippet-variables.png" alt="Custom snippet variables in Settings" width="640">
 </p>
 
 **App-scoped** — tie a snippet to specific apps (e.g. Mail + Outlook)
@@ -237,7 +239,7 @@ Type to filter instantly. The placeholder adapts to the active tab
 know what you're searching.
 
 <p align="center">
-  <img src="docs/screenshots/03-search.png" alt="Live search filtering" width="420">
+  <img src="screenshots/03-search.png" alt="Live search filtering" width="420">
 </p>
 
 ### Pinned & starred
@@ -246,14 +248,14 @@ Pinned items float above the Recent stream so you never lose what matters —
 including Clippy's **Encrypted content** entries for anything sensitive.
 
 <p align="center">
-  <img src="docs/screenshots/04-pinned.png" alt="Pinned section with encrypted item" width="420">
+  <img src="screenshots/04-pinned.png" alt="Pinned section with encrypted item" width="420">
 </p>
 
 Star anything you want to keep long-term and jump to the Starred tab to
 see only those.
 
 <p align="center">
-  <img src="docs/screenshots/05-starred.png" alt="Starred tab" width="420">
+  <img src="screenshots/05-starred.png" alt="Starred tab" width="420">
 </p>
 
 ### Per-type filters
@@ -262,7 +264,7 @@ Tabs at the top narrow the list to a single content type — All,
 **Images**, Snippets, Starred.
 
 <p align="center">
-  <img src="docs/screenshots/06-images-tab.png" alt="Images-only tab" width="420">
+  <img src="screenshots/06-images-tab.png" alt="Images-only tab" width="420">
 </p>
 
 ### Right-click power menu
@@ -271,7 +273,7 @@ Every card has a rich context menu: copy, paste, share, convert color
 format, star, pin, encrypt, combine images, delete.
 
 <p align="center">
-  <img src="docs/screenshots/08-context-menu.png" alt="Right-click context menu" width="360">
+  <img src="screenshots/08-context-menu.png" alt="Right-click context menu" width="360">
 </p>
 
 ### Detail window — action rail + inspector
@@ -281,21 +283,21 @@ Click any item to open its detail window. Left: persistent action rail
 context-aware inspector (keyword, app scope, usage stats).
 
 <p align="center">
-  <img src="docs/screenshots/10-detail-url.png" alt="URL detail window" width="520">
+  <img src="screenshots/10-detail-url.png" alt="URL detail window" width="520">
 </p>
 
 Different content types get different treatments — JSON gets a tree
 view, a Valid-JSON badge, and a Raw toggle.
 
 <p align="center">
-  <img src="docs/screenshots/11-detail-json.png" alt="JSON detail view" width="520">
+  <img src="screenshots/11-detail-json.png" alt="JSON detail view" width="520">
 </p>
 
 Colors get a dedicated card with a glowing swatch and a one-tap Copy
 menu that converts between HEX, RGB, HSL formats.
 
 <p align="center">
-  <img src="docs/screenshots/12-detail-color.png" alt="Color detail view" width="520">
+  <img src="screenshots/12-detail-color.png" alt="Color detail view" width="520">
 </p>
 
 ### 🏷 Automatic titles
@@ -310,11 +312,11 @@ Features**.
 Open any screenshot in the detail window and select the text **right on the image** — just like Photos. Copy it, tap links, done. Language flags tell you what Clippy detected at a glance.
 
 <p align="center">
-  <img src="docs/screenshots/29-live-text.png" alt="Selecting text directly on a screenshot with Live Text" width="640">
+  <img src="screenshots/29-live-text.png" alt="Selecting text directly on a screenshot with Live Text" width="640">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/31-language-badge.png" alt="Screenshots tagged with detected-language flags" width="420">
+  <img src="screenshots/31-language-badge.png" alt="Screenshots tagged with detected-language flags" width="420">
 </p>
 
 ### 🧩 Templates
@@ -344,7 +346,7 @@ camera at it and the link opens over there. No pairing, no account, no
 network round trip.
 
 <p align="center">
-  <img src="docs/screenshots/35-send-to-phone.png" alt="QR code for sending a link to a phone" width="420">
+  <img src="screenshots/35-send-to-phone.png" alt="QR code for sending a link to a phone" width="420">
 </p>
 
 ### File converter
@@ -358,7 +360,7 @@ Drag files in, pick output formats, convert in batch:
 - **Data:** JSON, YAML, XML, CSV, PLIST
 
 <p align="center">
-  <img src="docs/screenshots/16-file-converter.png" alt="File converter" width="640">
+  <img src="screenshots/16-file-converter.png" alt="File converter" width="640">
 </p>
 
 ### Shelf
@@ -369,7 +371,7 @@ anywhere; drag them back out when you need them. Shown with type pills
 (PDF / ZIP / folder / image dimensions) and batch actions.
 
 <p align="center">
-  <img src="docs/screenshots/15-shelf.png" alt="Shelf window" width="520">
+  <img src="screenshots/15-shelf.png" alt="Shelf window" width="520">
 </p>
 
 ---
@@ -380,7 +382,7 @@ Screenshots are tagged with a flag for the language Clippy detected in them
 (🇹🇷 🇺🇸 🇯🇵 …).
 
 <p align="center">
-  <img src="docs/screenshots/31-language-badge.png" alt="Language badge on a screenshot" width="420">
+  <img src="screenshots/31-language-badge.png" alt="Language badge on a screenshot" width="420">
 </p>
 
 ## Settings
@@ -394,7 +396,7 @@ Privacy, About.
 Launch at login, theme, popover size, visible tabs, auto-update checks.
 
 <p align="center">
-  <img src="docs/screenshots/19-settings-general.png" alt="Settings → General" width="520">
+  <img src="screenshots/19-settings-general.png" alt="Settings → General" width="520">
 </p>
 
 ### Features
@@ -404,7 +406,7 @@ skip, source-app tracking, screenshot editor, OCR, file converter,
 drag-drop shelf, Quick Preview.
 
 <p align="center">
-  <img src="docs/screenshots/20-settings-features.png" alt="Settings → Features" width="520">
+  <img src="screenshots/20-settings-features.png" alt="Settings → Features" width="520">
 </p>
 
 ### AI
@@ -414,7 +416,7 @@ API key, choose a model, test the connection. Available actions at the
 bottom tell you exactly what Clippy will offer on your cards.
 
 <p align="center">
-  <img src="docs/screenshots/21-settings-ai.png" alt="Settings → AI" width="520">
+  <img src="screenshots/21-settings-ai.png" alt="Settings → AI" width="520">
 </p>
 
 ### Shortcuts
@@ -423,7 +425,7 @@ Rebind every hotkey — Show/Hide, Paste Selected, Quick Preview,
 Sequential Copy/Paste, Clear Queue, Screenshot, App Switcher.
 
 <p align="center">
-  <img src="docs/screenshots/22-settings-shortcuts.png" alt="Settings → Shortcuts" width="520">
+  <img src="screenshots/22-settings-shortcuts.png" alt="Settings → Shortcuts" width="520">
 </p>
 
 ### Windows (Dock Preview)
@@ -432,7 +434,7 @@ Tune the Dock Preview: animation style, preview size, hover delay,
 trackpad gestures, window caching, max cache size.
 
 <p align="center">
-  <img src="docs/screenshots/23-settings-windows.png" alt="Settings → Windows" width="520">
+  <img src="screenshots/23-settings-windows.png" alt="Settings → Windows" width="520">
 </p>
 
 ---
@@ -497,5 +499,5 @@ After you drag **Clippy.app** to Applications and open it, a short onboarding
 walks you through setup.
 
 <p align="center">
-  <img src="docs/screenshots/18-onboarding.png" alt="Onboarding" width="420">
+  <img src="screenshots/18-onboarding.png" alt="Onboarding" width="420">
 </p>

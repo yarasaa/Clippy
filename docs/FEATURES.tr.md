@@ -1,81 +1,15 @@
-# Clippy
+# Clippy özellikleri
 
-> macOS için sıcak ve güçlü bir pano yöneticisi. Kart tabanlı geçmiş,
-> akıllı içerik algılama, yerleşik ekran görüntüsü editörü, dock önizleme,
-> yerel veya bulut AI destekli metin dönüşümleri — hepsi tamamen local,
-> open source ve ücretsiz.
+Clippy'nin yapabildiği her şey, ayrıntısıyla. Kısa hali ve indirme bağlantısı
+için [README](README.tr.md) dosyasına bak.
 
-<p align="center">
-  <img src="docs/screenshots/01-main-popover.png" alt="Clippy ana panel" width="420">
-</p>
+**🌐** [English](FEATURES.md) · [Türkçe](FEATURES.tr.md) · [日本語](FEATURES.ja.md) · [简体中文](FEATURES.zh.md)
 
-<p align="center">
-  <a href="https://github.com/yarasaa/Clippy/releases/latest">
-    <img src="https://img.shields.io/github/v/release/yarasaa/Clippy?label=indir&style=flat-square&color=E8833A" alt="Son sürüm">
-  </a>
-  <a href="https://github.com/yarasaa/Clippy/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/yarasaa/Clippy?style=flat-square&color=E8833A" alt="Lisans">
-  </a>
-  <img src="https://img.shields.io/badge/macOS-13%2B-E8833A?style=flat-square" alt="macOS 13+">
-  <a href="https://buymeacoffee.com/12hrsofficp">
-    <img src="https://img.shields.io/badge/kahve-ısmarla-E8833A?style=flat-square" alt="Kahve ısmarla">
-  </a>
-</p>
-
-**🌐** [English](README.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh.md)
-
-> **1.0.14 ile gelenler** — panona düz cümleyle soru sor, ekranın herhangi
-> bir bölgesinden metin yakala, yeniden kullanılabilir şablonlar ve gerçek
-> bir klavye akışı. [Neler değişti →](https://github.com/yarasaa/Clippy/releases/latest)
-
-**İçindekiler** — [Neden Clippy?](#neden-clippy) · [Özellikler](#-özellikler-bir-bakışta) · [Öne çıkanlar](#öne-çıkanlar) · [Ayarlar](#ayarlar) · [Kurulum](#kurulum) · [Kısayollar](#klavye-kısayolları) · [Gizlilik](#gizlilik)
+**İçindekiler** — [Özellikler](#özellikler) · [Ayarlar](#ayarlar) · [Klavye kısayolları](#klavye-kısayolları) · [Gizlilik](#gizlilik) · [Kurulum](#kurulum)
 
 ---
 
-## Neden Clippy?
-
-Kopyaladığın her şey — metin, görsel, kod, renk, URL — panoda kısa bir
-süre durur ve kaybolur. Clippy hepsini saklar: menü çubuğunda arayabildiğin,
-yıldızlayabildiğin, pinleyebildiğin ve kısayolla yapıştırabildiğin güzel bir
-geçmişte.
-
-Sonra daha da ileri gider: ona düz cümleyle soru sorabilir, herhangi bir
-ekran görüntüsünden ya da ekranının bir bölgesinden metni çekip alabilir,
-görsellere açıklama ekleyebilir, dosya dönüştürebilir ve metni yerel veya
-bulut AI ile işleyebilirsin.
-
-Hepsi **senin Mac'inde**. Hesap yok. Bulut yok. Telemetri yok.
-
-## ✨ Özellikler bir bakışta
-
-| | |
-|---|---|
-| 📋 **Akıllı pano geçmişi** — metin, URL, renk, JSON, kod ve görseller için içeriğe duyarlı önizlemeler | <img src="docs/screenshots/01-main-popover.png" width="280"> |
-| 💬 **Panona soru sor** — "o telefon numarası neydi?" Düz cümleyle sor, cevabı kaynaklarıyla al | <img src="docs/screenshots/32-ask.png" width="280"> |
-| 🔍 **Aranabilir ekran görüntüleri** — otomatik OCR her görseli cihazda okur, sadece bir resimde *gördüğün* metni bile arayabilirsin | <img src="docs/screenshots/27-searchable-ocr.png" width="280"> |
-| 🎯 **Akıllı algılama** — telefon, e-posta, tarih, adres ve hassas veriler (kart, IBAN, API key) tek dokunuşluk eyleme dönüşür | <img src="docs/screenshots/28-ocr-badges.png" width="280"> |
-| ✍️ **Ekran görüntüsü editörü** — Studio Bar, bağlama duyarlı Inspector, 20+ açıklama aracı | <img src="docs/screenshots/14-editor.png" width="280"> |
-| ⚡ **Quick Preview** — kısayola bas, yüzen katmandan son öğelerini yapıştır | <img src="docs/screenshots/13-quick-preview.png" width="280"> |
-| ✨ **AI dönüşümleri** — özetle, çevir, dilbilgisini düzelt, kodu açıkla. Ollama ile yerel veya bulut | <img src="docs/screenshots/09-ai-menu.png" width="280"> |
-| 🪟 **Dock Preview** — Windows 11 tarzı küçük resimler, canlı akış ve numaralı rozetler | <img src="docs/screenshots/17-dock-preview.png" width="280"> |
-| 🧩 **Kendi kendine yazan snippet'ler** — yeniden kullanılabilir metni bir anahtar kelimeyle kaydet, her yerde çağır | <img src="docs/screenshots/07-snippets-tab.png" width="280"> |
-
-### Ayrıca içinde
-
-- 🔎 **Ekrandan metin yakala** — ⇧⌘2'ye bas, ekranın herhangi bir bölgesinin üzerine sürükle, içindeki metin panoya düşsün
-- 📐 **Şablonlar** — Clippy tekrar tekrar kopyaladığın metni fark eder ve yeniden kullanılabilir bir şablona dönüştürmeyi önerir
-- 📱 **Telefona gönder** — her link okutabileceğin bir QR koduna dönüşür
-- 🏷 **Otomatik başlıklar** — her öğe kısa ve okunabilir bir isim alır
-- 🔤 **Live Text** — metni doğrudan ekran görüntüsünün üzerinde seç, tıpkı Fotoğraflar gibi
-- 🌍 **Dil rozetleri** — ekran görüntüleri tespit edilen diliyle etiketlenir
-- 🎯 **Hover eylemleri** — Yapıştır, Yıldızla, Pinle ve AI dönüşümü tam ihtiyacın olduğu anda belirir
-- 🗂 **Dosya dönüştürücü** — görsel, doküman, ses, video, veri formatları
-- 📦 **Shelf** — uygulamalar arasında elinin altında tutman gereken dosyalar için bir çekmece
-- 🔐 **Şifreli öğeler** & içerik türü filtreleri — hassas kayıtları kilitle, türe göre süz
-
----
-
-## Öne çıkanlar
+## Özellikler
 
 ### Akıllı pano geçmişi
 
@@ -89,13 +23,13 @@ Kopyalanan her şey, türüne göre akıllıca render ediliyor:
 - **Görseller** — boyut bilgisiyle tam kaplayan thumbnail
 
 <p align="center">
-  <img src="docs/screenshots/01-main-popover.png" alt="Karışık içerikli ana panel" width="420">
+  <img src="screenshots/01-main-popover.png" alt="Karışık içerikli ana panel" width="420">
 </p>
 
 Bir kartın üzerine gelince transform, yıldız, pin ve paste eylemleri belirir.
 
 <p align="center">
-  <img src="docs/screenshots/02-card-hover.png" alt="Kart hover eylemleri" width="420">
+  <img src="screenshots/02-card-hover.png" alt="Kart hover eylemleri" width="420">
 </p>
 
 ### 💬 Panona soru sor
@@ -111,11 +45,12 @@ sıralar ve cevabı kullandığı öğelerle birlikte gösterir.
 Somut değerler modele yeniden yazdırılmaz, orijinal metinden **birebir**
 çıkarılır; yani telefon numarası her zaman gerçekten kopyaladığın numaradır.
 
-Ollama ile yerel modellerde de, bulut sağlayıcılarla da çalışır; hiçbir
-model tanımlı değilse cihaz üstü eşleştirmeye düşer.
+macOS 26'da Apple Intelligence ile tamamen cihazda, Ollama ile yerel
+modellerde ya da bulut sağlayıcılarla çalışır; hiçbir model tanımlı değilse
+cihaz üstü eşleştirmeye düşer.
 
 <p align="center">
-  <img src="docs/screenshots/32-ask.png" alt="Clippy'ye pano geçmişi hakkında soru sorma" width="420">
+  <img src="screenshots/32-ask.png" alt="Clippy'ye pano geçmişi hakkında soru sorma" width="420">
 </p>
 
 ### 🔍 Aranabilir ekran görüntüleri (Otomatik OCR)
@@ -123,12 +58,12 @@ model tanımlı değilse cihaz üstü eşleştirmeye düşer.
 Herhangi bir görseli kopyala, Clippy içindeki metni arka planda okusun — cihazda, gizli ve ücretsiz. Sadece bir ekran görüntüsünde *gördüğün* bir kelimeyi ara, anında karşına gelsin. Apple Vision ile çalışır, **30+ dili** otomatik tanır, hiçbir ayar gerektirmez.
 
 <p align="center">
-  <img src="docs/screenshots/27-searchable-ocr.png" alt="Ekran görüntülerini OCR metnine göre arama" width="420">
+  <img src="screenshots/27-searchable-ocr.png" alt="Ekran görüntülerini OCR metnine göre arama" width="420">
 </p>
 
 ### 🔎 Ekrandan metin yakala
 
-**⇧⌘2**'ye bas, ekranın herhangi bir bölgesinin üzerine sürükle; içindeki
+**⌘⇧2**'ye bas, ekranın herhangi bir bölgesinin üzerine sürükle; içindeki
 metin doğrudan panona gelsin. Videodaki yazı, seçim yaptırmayan bir PDF,
 birinin gönderdiği ekran görüntüsü — görebiliyorsan kopyalayabilirsin.
 Seçimde QR kod varsa o da çözülür.
@@ -150,7 +85,7 @@ Clippy panondaki eyleme geçirilebilir içeriği — hem **metinde hem ekran gö
 - **🔒 Hassas veriler** — kredi kartı, IBAN, API key ve TC kimlik algılanır (checksum doğrulamalı); içinde böyle bir veri olan metin öğeleri doğrudan rozetin üzerinden kilitlenebilir
 
 <p align="center">
-  <img src="docs/screenshots/28-ocr-badges.png" alt="Ekran görüntüsündeki eyleme geçirilebilir rozetler ve şifreleme önerisi" width="420">
+  <img src="screenshots/28-ocr-badges.png" alt="Ekran görüntüsündeki eyleme geçirilebilir rozetler ve şifreleme önerisi" width="420">
 </p>
 
 ### Ekran görüntüsü editörü — "Studio"
@@ -160,7 +95,7 @@ ortada canvas, sağda **bağlama duyarlı Inspector** — aktif aracın
 özelliklerini veya seçili annotation'ın detaylarını gösterir.
 
 <p align="center">
-  <img src="docs/screenshots/14-editor.png" alt="Inspector ile ekran editörü" width="720">
+  <img src="screenshots/14-editor.png" alt="Inspector ile ekran editörü" width="720">
 </p>
 
 20+ araç, hepsi canlı yapılandırılabilir:
@@ -181,7 +116,7 @@ Quick Preview hotkey'ine (varsayılan **⌘⌥V**) her yerden bas, son 10
 `↑↓` gezinir, `esc` kapatır.
 
 <p align="center">
-  <img src="docs/screenshots/13-quick-preview.png" alt="Quick Preview overlay" width="380">
+  <img src="screenshots/13-quick-preview.png" alt="Quick Preview overlay" width="380">
 </p>
 
 ### AI metin dönüşümleri
@@ -198,14 +133,14 @@ Sağlayıcını seç:
 - **OpenAI**, **Anthropic**, **Google Gemini** — kendi API anahtarın
 
 <p align="center">
-  <img src="docs/screenshots/30-apple-intelligence.png" alt="Apple Intelligence seçili AI ayarları — cihaz modeli hazır" width="520">
+  <img src="screenshots/30-apple-intelligence.png" alt="Apple Intelligence seçili AI ayarları — cihaz modeli hazır" width="520">
 </p>
 
 Yerleşik metin araçları da var: Base64 encode/decode, case dönüşümü,
 JSON format/minify, tekrar eden satırları temizle, satır birleştir.
 
 <p align="center">
-  <img src="docs/screenshots/09-ai-menu.png" alt="AI eylemleriyle dönüşüm menüsü" width="340">
+  <img src="screenshots/09-ai-menu.png" alt="AI eylemleriyle dönüşüm menüsü" width="340">
 </p>
 
 ### Dock Preview & App Switcher
@@ -215,7 +150,7 @@ thumbnail'ları gör — numaralı klavye ipuçları, inline başlık çubuklar�
 ve (opsiyonel) 5 FPS canlı streaming ile.
 
 <p align="center">
-  <img src="docs/screenshots/17-dock-preview.png" alt="Dock önizleme" width="520">
+  <img src="screenshots/17-dock-preview.png" alt="Dock önizleme" width="520">
 </p>
 
 ### Kendi kendine yazan snippet'ler
@@ -226,7 +161,7 @@ siler ve genişletilmiş içeriği yapıştırır. TextExpander'ın yaptığın�
 aynısı, yerleşik ve ücretsiz.
 
 <p align="center">
-  <img src="docs/screenshots/07-snippets-tab.png" alt="Snippets sekmesi" width="420">
+  <img src="screenshots/07-snippets-tab.png" alt="Snippets sekmesi" width="420">
 </p>
 
 Her snippet'in kendi detay penceresi var: keyword, uygulama kapsamı,
@@ -234,7 +169,7 @@ Her snippet'in kendi detay penceresi var: keyword, uygulama kapsamı,
 son ne zaman kullanıldı).
 
 <p align="center">
-  <img src="docs/screenshots/24-snippet-detail.png" alt="Şablon ve kullanım istatistikleri ile snippet detay penceresi" width="640">
+  <img src="screenshots/24-snippet-detail.png" alt="Şablon ve kullanım istatistikleri ile snippet detay penceresi" width="640">
 </p>
 
 **Dinamik placeholder'lar** — yapıştırma anında otomatik çözülür:
@@ -271,7 +206,7 @@ bas — her placeholder yerine değer konulup odaklanmış uygulamaya
 yapıştırılır.
 
 <p align="center">
-  <img src="docs/screenshots/25-snippet-parameter-dialog.png" alt="Canlı önizlemeli parametre giriş dialog'u" width="440">
+  <img src="screenshots/25-snippet-parameter-dialog.png" alt="Canlı önizlemeli parametre giriş dialog'u" width="440">
 </p>
 
 Desteklenen parametre tipleri:
@@ -286,7 +221,7 @@ referans ver. Bir değişkeni değiştir, tüm snippet'ler yeni değeri
 otomatik alır.
 
 <p align="center">
-  <img src="docs/screenshots/26-snippet-variables.png" alt="Settings'te özel snippet değişkenleri" width="640">
+  <img src="screenshots/26-snippet-variables.png" alt="Settings'te özel snippet değişkenleri" width="640">
 </p>
 
 **Uygulama bazlı kapsam** — bir snippet'i belirli uygulamalara bağla
@@ -305,7 +240,7 @@ Yazarken anında filtreler. Placeholder aktif sekmeye göre değişir
 aradığını her zaman bilirsin.
 
 <p align="center">
-  <img src="docs/screenshots/03-search.png" alt="Canlı arama filtresi" width="420">
+  <img src="screenshots/03-search.png" alt="Canlı arama filtresi" width="420">
 </p>
 
 ### Pinli & yıldızlı
@@ -315,14 +250,14 @@ Pinli öğeler Recent akışının üstünde kalıcı olarak duruyor — önemli
 **Encrypted content** öğeleri de pinlenebiliyor.
 
 <p align="center">
-  <img src="docs/screenshots/04-pinned.png" alt="Şifreli öğe ile pinli bölüm" width="420">
+  <img src="screenshots/04-pinned.png" alt="Şifreli öğe ile pinli bölüm" width="420">
 </p>
 
 Uzun süre saklamak istediğin şeyleri yıldızla, Starred sekmesinden sadece
 onları gör.
 
 <p align="center">
-  <img src="docs/screenshots/05-starred.png" alt="Starred sekmesi" width="420">
+  <img src="screenshots/05-starred.png" alt="Starred sekmesi" width="420">
 </p>
 
 ### İçerik türü filtreleri
@@ -331,7 +266,7 @@ onları gör.
 **Images**, Snippets, Starred.
 
 <p align="center">
-  <img src="docs/screenshots/06-images-tab.png" alt="Sadece görseller sekmesi" width="420">
+  <img src="screenshots/06-images-tab.png" alt="Sadece görseller sekmesi" width="420">
 </p>
 
 ### Sağ tık güç menüsü
@@ -340,7 +275,7 @@ Her kartın zengin bir context menüsü var: copy, paste, share, renk
 formatı dönüştür, yıldızla, pinle, şifrele, görselleri birleştir, sil.
 
 <p align="center">
-  <img src="docs/screenshots/08-context-menu.png" alt="Sağ tık menüsü" width="360">
+  <img src="screenshots/08-context-menu.png" alt="Sağ tık menüsü" width="360">
 </p>
 
 ### Detay penceresi — action rail + inspector
@@ -351,21 +286,21 @@ bağlama duyarlı inspector (keyword, uygulama scope'u, kullanım
 istatistikleri).
 
 <p align="center">
-  <img src="docs/screenshots/10-detail-url.png" alt="URL detay penceresi" width="520">
+  <img src="screenshots/10-detail-url.png" alt="URL detay penceresi" width="520">
 </p>
 
 Farklı içerik türleri farklı muamele görüyor — JSON için ağaç görünümü,
 "Valid JSON" rozeti ve Raw toggle'ı var.
 
 <p align="center">
-  <img src="docs/screenshots/11-detail-json.png" alt="JSON detay görünümü" width="520">
+  <img src="screenshots/11-detail-json.png" alt="JSON detay görünümü" width="520">
 </p>
 
 Renkler için özel bir kart: parlayan swatch + tek tıkla HEX, RGB, HSL
 arasında dönüştüren Copy menüsü.
 
 <p align="center">
-  <img src="docs/screenshots/12-detail-color.png" alt="Renk detay görünümü" width="520">
+  <img src="screenshots/12-detail-color.png" alt="Renk detay görünümü" width="520">
 </p>
 
 ### 🏷 Otomatik başlıklar
@@ -379,11 +314,11 @@ aranabilir ve **Ayarlar → Özellikler**'den tamamen kapatılabilir.
 Herhangi bir ekran görüntüsünü detay penceresinde aç ve metni **doğrudan görselin üzerinde** seç — tıpkı Fotoğraflar gibi. Kopyala, linklere dokun, tamam. Dil bayrakları neyi algıladığını bir bakışta gösterir.
 
 <p align="center">
-  <img src="docs/screenshots/29-live-text.png" alt="Ekran görüntüsünde Live Text ile metin seçimi" width="640">
+  <img src="screenshots/29-live-text.png" alt="Ekran görüntüsünde Live Text ile metin seçimi" width="640">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/31-language-badge.png" alt="Algılanan dil bayraklarıyla etiketlenmiş ekran görüntüleri" width="420">
+  <img src="screenshots/31-language-badge.png" alt="Algılanan dil bayraklarıyla etiketlenmiş ekran görüntüleri" width="420">
 </p>
 
 ### 🧩 Şablonlar
@@ -413,7 +348,7 @@ kamerayı tut, link orada açılsın. Eşleştirme yok, hesap yok, ağ üzerinde
 gidiş-dönüş yok.
 
 <p align="center">
-  <img src="docs/screenshots/35-send-to-phone.png" alt="Linki telefona göndermek için QR kodu" width="420">
+  <img src="screenshots/35-send-to-phone.png" alt="Linki telefona göndermek için QR kodu" width="420">
 </p>
 
 ### Dosya dönüştürücü
@@ -427,7 +362,7 @@ Dosyaları sürükle, çıktı formatlarını seç, toplu dönüştür:
 - **Veri:** JSON, YAML, XML, CSV, PLIST
 
 <p align="center">
-  <img src="docs/screenshots/16-file-converter.png" alt="Dosya dönüştürücü" width="640">
+  <img src="screenshots/16-file-converter.png" alt="Dosya dönüştürücü" width="640">
 </p>
 
 ### Shelf
@@ -438,10 +373,19 @@ yerden Shelf'e sürükle; gerektiğinde geri çek. Tür rozetleriyle
 (PDF / ZIP / folder / görsel boyutu) ve toplu eylemlerle listelenir.
 
 <p align="center">
-  <img src="docs/screenshots/15-shelf.png" alt="Shelf penceresi" width="520">
+  <img src="screenshots/15-shelf.png" alt="Shelf penceresi" width="520">
 </p>
 
 ---
+
+### 🌍 Dil rozetleri
+
+Ekran görüntüleri, Clippy'nin içlerinde tespit ettiği dilin bayrağıyla
+etiketlenir (🇹🇷 🇺🇸 🇯🇵 …).
+
+<p align="center">
+  <img src="screenshots/31-language-badge.png" alt="Ekran görüntüsünde dil rozeti" width="420">
+</p>
 
 ## Ayarlar
 
@@ -455,7 +399,7 @@ Açılışta başlat, tema, popover boyutu, görünür sekmeler, auto-update
 kontrolleri.
 
 <p align="center">
-  <img src="docs/screenshots/19-settings-general.png" alt="Settings → General" width="520">
+  <img src="screenshots/19-settings-general.png" alt="Settings → General" width="520">
 </p>
 
 ### Features
@@ -465,7 +409,7 @@ kaynak-uygulama takibi, ekran editörü, OCR, dosya dönüştürücü, shelf,
 Quick Preview.
 
 <p align="center">
-  <img src="docs/screenshots/20-settings-features.png" alt="Settings → Features" width="520">
+  <img src="screenshots/20-settings-features.png" alt="Settings → Features" width="520">
 </p>
 
 ### AI
@@ -475,7 +419,7 @@ yapıştır, model seç, bağlantıyı test et. Aşağıdaki available actions
 Clippy'nin kartlarında tam olarak ne sunacağını söyler.
 
 <p align="center">
-  <img src="docs/screenshots/21-settings-ai.png" alt="Settings → AI" width="520">
+  <img src="screenshots/21-settings-ai.png" alt="Settings → AI" width="520">
 </p>
 
 ### Shortcuts
@@ -484,7 +428,7 @@ Her kısayolu yeniden bağla — Show/Hide, Paste Selected, Quick Preview,
 Sequential Copy/Paste, Clear Queue, Screenshot, App Switcher.
 
 <p align="center">
-  <img src="docs/screenshots/22-settings-shortcuts.png" alt="Settings → Shortcuts" width="520">
+  <img src="screenshots/22-settings-shortcuts.png" alt="Settings → Shortcuts" width="520">
 </p>
 
 ### Windows (Dock Preview)
@@ -493,40 +437,8 @@ Dock Preview'ı ayarla: animasyon stili, önizleme boyutu, hover delay,
 trackpad gestures, pencere cache, max cache boyutu.
 
 <p align="center">
-  <img src="docs/screenshots/23-settings-windows.png" alt="Settings → Windows" width="520">
+  <img src="screenshots/23-settings-windows.png" alt="Settings → Windows" width="520">
 </p>
-
----
-
-## Kurulum
-
-### DMG indir
-
-1. En son `.dmg`'yi **[Releases](https://github.com/yarasaa/Clippy/releases/latest)** sayfasından al
-2. Çift tıkla, **Clippy.app**'ı `/Applications`'a sürükle
-3. Aç — kısa bir onboarding kurulumda sana yol gösterir
-
-<p align="center">
-  <img src="docs/screenshots/18-onboarding.png" alt="Onboarding" width="420">
-</p>
-
-### Otomatik güncelleme
-
-Clippy [Sparkle](https://sparkle-project.org/) ile geliyor. Yeni sürümler
-24 saatte bir arka planda kontrol edilir, veya **Settings → General →
-Check Now** ile manuel. Güncellemeler kriptografik olarak imzalanıyor
-(EdDSA) — sadece gerçek Clippy senin Mac'ine güncelleme pushlayabilir.
-
-### Kaynaktan derle
-
-```bash
-git clone https://github.com/yarasaa/Clippy.git
-cd Clippy
-open Clippy.xcodeproj
-# Xcode'da Product → Run (⌘R)
-```
-
-Gereksinimler: macOS 13+, Xcode 16+, Swift 5.9+.
 
 ---
 
@@ -542,7 +454,7 @@ Hepsi **Settings → Shortcuts**'tan değiştirilebilir.
 | Sequential Copy | `⌘⇧C` |
 | Sequential Paste | `⌘⇧V` (override) |
 | Ekran görüntüsü al | `⌘⇧S` |
-| Ekrandan metin yakala | `⇧⌘2` |
+| Ekrandan metin yakala | `⌘⇧2` |
 | App Switcher | `⌘⇥` (etkinse) |
 
 ### Popover içinde
@@ -582,41 +494,13 @@ Clippy her şeyi Mac'inde, kullanıcı hesabının altında, CoreData'da saklar.
   satırını değil, resim dosyasının kendisini şifreler — diskteki dosya
   okunamaz hale gelir ve küçük resmi hiçbir yerde saklanmaz.
 
-Tam döküm için [PRIVACY.md](PRIVACY.md) (yakında) bakacaksın.
-
 ---
 
-## Katkı
+## Kurulum
 
-Clippy açık kaynak, katkılar çok kıymetli.
-
-- Bug / özellik istekleri: [GitHub Issues](https://github.com/yarasaa/Clippy/issues)
-- Kod katkıları: fork → branch → `main`'e PR
-- Büyük değişiklikler: önce issue aç, yönü konuşalım
-
-Yayınlama (sadece maintainer'lar) — [docs/SPARKLE_SETUP.md](docs/SPARKLE_SETUP.md) bak.
-
----
-
-## Teşekkürler
-
-- **Sparkle** — auto-update framework'ü için
-- **HotKey** — global klavye kısayolları için
-- **Ollama**, **OpenAI**, **Anthropic**, **Google** — AI erişimi için
-- Bug bildiren, build test eden ve Ember yeniden tasarımını itekleyen herkes
-
-## Destek ol
-
-Clippy hayatını kolaylaştırıyorsa, bir kahve devam ettirmeye yeter:
+**Clippy.app**'ı Uygulamalar klasörüne sürükleyip açtığında kısa bir
+onboarding kurulumda sana yol gösterir.
 
 <p align="center">
-  <a href="https://buymeacoffee.com/12hrsofficp">
-    <img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee" height="41">
-  </a>
+  <img src="screenshots/18-onboarding.png" alt="Onboarding" width="420">
 </p>
-
----
-
-## Lisans
-
-MIT — [LICENSE](LICENSE) dosyasına bak.

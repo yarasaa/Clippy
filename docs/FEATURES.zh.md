@@ -1,81 +1,14 @@
-# Clippy
+# Clippy 功能
 
-> 一款温暖而强大的 macOS 剪贴板管理器。卡片式历史记录、智能内容检测、
-> 内置截图编辑器、Dock 预览、AI 驱动的文本转换 — 全部本地运行、开源、
-> 免费。
+Clippy 能做的一切，都在这里详细介绍。简要介绍和下载请看 [README](README.zh.md)。
 
-<p align="center">
-  <img src="docs/screenshots/01-main-popover.png" alt="Clippy 主面板" width="420">
-</p>
+**🌐** [English](FEATURES.md) · [Türkçe](FEATURES.tr.md) · [日本語](FEATURES.ja.md) · [简体中文](FEATURES.zh.md)
 
-<p align="center">
-  <a href="https://github.com/yarasaa/Clippy/releases/latest">
-    <img src="https://img.shields.io/github/v/release/yarasaa/Clippy?label=download&style=flat-square&color=E8833A" alt="最新版本">
-  </a>
-  <a href="https://github.com/yarasaa/Clippy/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/yarasaa/Clippy?style=flat-square&color=E8833A" alt="许可证">
-  </a>
-  <img src="https://img.shields.io/badge/macOS-13%2B-E8833A?style=flat-square" alt="macOS 13+">
-  <a href="https://buymeacoffee.com/12hrsofficp">
-    <img src="https://img.shields.io/badge/buy%20me%20a-coffee-E8833A?style=flat-square" alt="请我喝咖啡">
-  </a>
-</p>
-
-**🌐** [English](README.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [简体中文](README.zh.md)
-
-> 🌐 这是 [英文版 README](README.md) 的翻译。
-> 应用界面目前为英文 — Clippy 使用图标丰富的简洁标签,
-> 无论你的母语是什么都能轻松上手。
-
-> **1.0.14 新增** — 用平常的话向剪贴板提问、从屏幕任意区域取字、可复用的
-> 模板，以及一套真正好用的键盘操作。
-> [查看更新内容 →](https://github.com/yarasaa/Clippy/releases/latest)
-
-**目录** — [为什么选择 Clippy?](#为什么选择-clippy) · [功能](#-功能速览) · [亮点](#亮点) · [设置](#设置) · [安装](#安装) · [快捷键](#键盘快捷键) · [隐私](#隐私)
+**目录** — [功能](#功能) · [设置](#设置) · [键盘快捷键](#键盘快捷键) · [隐私](#隐私) · [首次启动](#首次启动)
 
 ---
 
-## 为什么选择 Clippy?
-
-你复制的每样东西 — 文字、图片、代码、颜色、链接 — 在剪贴板里只停留
-片刻就消失了。Clippy 会把它们全部留下，放进菜单栏里一份漂亮的历史中，
-可以搜索、加星、置顶，并用快捷键粘贴。
-
-然后它更进一步：你可以用平常的话向它提问，从任意截图或屏幕区域中取出
-文字，给图片加注释，转换文件格式，以及用本地或云端 AI 处理文本。
-
-一切都在**你自己的 Mac 上**。无需账号。不上传云端。没有遥测。
-
-## ✨ 功能速览
-
-| | |
-|---|---|
-| 📋 **智能剪贴板历史** — 为文字、链接、颜色、JSON、代码和图片提供内容感知预览 | <img src="docs/screenshots/01-main-popover.png" width="280"> |
-| 💬 **向剪贴板提问** — “那个电话号码是多少？”用平常的话问，连同出处一起给你答案 | <img src="docs/screenshots/32-ask.png" width="280"> |
-| 🔍 **可搜索的截图** — 自动 OCR 在设备上读取每张图片，让你能搜索只在图片里*见过*的文字 | <img src="docs/screenshots/27-searchable-ocr.png" width="280"> |
-| 🎯 **智能识别** — 电话、邮箱、日期、地址和敏感数据（卡号、IBAN、API 密钥）一键成为操作 | <img src="docs/screenshots/28-ocr-badges.png" width="280"> |
-| ✍️ **截图编辑器** — Studio Bar、随上下文变化的 Inspector、20 多种标注工具 | <img src="docs/screenshots/14-editor.png" width="280"> |
-| ⚡ **Quick Preview** — 按下快捷键，从浮层中粘贴最近的条目 | <img src="docs/screenshots/13-quick-preview.png" width="280"> |
-| ✨ **AI 文本转换** — 总结、翻译、修正语法、解释代码。通过 Ollama 本地运行或用云端 | <img src="docs/screenshots/09-ai-menu.png" width="280"> |
-| 🪟 **Dock 预览** — Windows 11 风格缩略图，支持实时画面和编号角标 | <img src="docs/screenshots/17-dock-preview.png" width="280"> |
-| 🧩 **自动输入的片段** — 用关键词保存可复用文本，在任何地方唤出 | <img src="docs/screenshots/07-snippets-tab.png" width="280"> |
-
-### 还包含
-
-- 🔎 **屏幕取字** — 按 ⇧⌘2 在屏幕任意区域拖选，其中的文字直接进入剪贴板
-- 📐 **模板** — Clippy 会发现你反复复制的内容，并建议把它变成可复用的模板
-- 📱 **发送到手机** — 任意链接变成可扫描的二维码
-- 🏷 **自动标题** — 每个条目都有一个简短易读的名字
-- 🔤 **实况文本** — 像“照片”应用一样，直接在任意截图上选中文字
-- 🌍 **语言角标** — 截图会标注识别出的语言
-- 🎯 **悬停操作** — 粘贴、加星、置顶和 AI 转换在你需要的那一刻出现
-- 🗂 **文件转换器** — 图片、文档、音频、视频、数据格式
-- 📦 **Shelf** — 一个抽屉，放那些你需要跨 App 随手取用的文件
-- 🔐 **加密条目** 与按类型筛选 — 锁定敏感条目，按类型过滤
-
----
-
-## 亮点
+## 功能
 
 ### 智能剪贴板历史
 
@@ -89,13 +22,13 @@
 - **图片** 作为带尺寸的全幅缩略图显示
 
 <p align="center">
-  <img src="docs/screenshots/01-main-popover.png" alt="混合内容的主面板" width="420">
+  <img src="screenshots/01-main-popover.png" alt="混合内容的主面板" width="420">
 </p>
 
 悬停在任意卡片上即可显示转换、星标、固定和粘贴操作。
 
 <p align="center">
-  <img src="docs/screenshots/02-card-hover.png" alt="卡片悬停操作" width="420">
+  <img src="screenshots/02-card-hover.png" alt="卡片悬停操作" width="420">
 </p>
 
 ### 💬 向剪贴板提问
@@ -108,10 +41,10 @@ Clippy 会理解你在问什么 — 时间范围、内容类型、来自哪个 A
 
 具体的值不是让模型重新写一遍，而是从原文中**逐字**提取的。所以电话号码永远是你当初复制的那个号码。
 
-既支持通过 Ollama 使用本地模型，也支持云端服务商；未配置任何模型时，会回退到设备本地的匹配。
+在 macOS 26 上可通过 Apple Intelligence 完全在设备上运行，也支持通过 Ollama 使用本地模型或云端服务商；未配置任何模型时，会回退到设备本地的匹配。
 
 <p align="center">
-  <img src="docs/screenshots/32-ask.png" alt="就剪贴板历史向 Clippy 提问" width="420">
+  <img src="screenshots/32-ask.png" alt="就剪贴板历史向 Clippy 提问" width="420">
 </p>
 
 ### 🔍 可搜索的截图（自动 OCR）
@@ -119,12 +52,12 @@ Clippy 会理解你在问什么 — 时间范围、内容类型、来自哪个 A
 复制任意图片，Clippy 会在后台读取其中的文字 — 在设备上、私密且免费。搜索一个你只在截图里*见过*的词，它立刻就会出现。由 Apple Vision 驱动，无需设置即可自动识别 **30 多种语言**。
 
 <p align="center">
-  <img src="docs/screenshots/27-searchable-ocr.png" alt="按 OCR 文字搜索截图" width="420">
+  <img src="screenshots/27-searchable-ocr.png" alt="按 OCR 文字搜索截图" width="420">
 </p>
 
 ### 🔎 屏幕取字
 
-按 **⇧⌘2**，在屏幕任意区域拖选，其中的文字会直接进入剪贴板。视频里的字、不让选中的 PDF、别人发来的截图 — 只要你看得见，就能复制。选区内的二维码也会一并识别。
+按 **⌘⇧2**，在屏幕任意区域拖选，其中的文字会直接进入剪贴板。视频里的字、不让选中的 PDF、别人发来的截图 — 只要你看得见，就能复制。选区内的二维码也会一并识别。
 
 特别适合:
 
@@ -143,7 +76,7 @@ Clippy 会在**文本和截图**中发现可操作的内容，并将其变成一
 - **🔒 敏感数据** — 检测信用卡、IBAN、API 密钥和 TC kimlik（带校验和验证）；含有此类内容的文本条目可直接从标记处锁定
 
 <p align="center">
-  <img src="docs/screenshots/28-ocr-badges.png" alt="截图上的可操作标记与加密建议" width="420">
+  <img src="screenshots/28-ocr-badges.png" alt="截图上的可操作标记与加密建议" width="420">
 </p>
 
 ### 截图编辑器 — "Studio"
@@ -152,7 +85,7 @@ Clippy 会在**文本和截图**中发现可操作的内容，并将其变成一
 **上下文感知检查器** — 显示当前工具的属性或所选注释的详细信息。
 
 <p align="center">
-  <img src="docs/screenshots/14-editor.png" alt="带 Inspector 的截图编辑器" width="720">
+  <img src="screenshots/14-editor.png" alt="带 Inspector 的截图编辑器" width="720">
 </p>
 
 20+ 种工具,每一种都可实时配置:
@@ -172,7 +105,7 @@ Clippy 会在**文本和截图**中发现可操作的内容，并将其变成一
 查看最近 10 个条目。数字键 `1`-`9` 直接粘贴,`↑↓` 导航,`esc` 关闭。
 
 <p align="center">
-  <img src="docs/screenshots/13-quick-preview.png" alt="Quick Preview 浮层" width="380">
+  <img src="screenshots/13-quick-preview.png" alt="Quick Preview 浮层" width="380">
 </p>
 
 ### AI 文本转换
@@ -189,14 +122,14 @@ Clippy 会在**文本和截图**中发现可操作的内容，并将其变成一
 - **OpenAI**、**Anthropic**、**Google Gemini** — 自带 API 密钥
 
 <p align="center">
-  <img src="docs/screenshots/30-apple-intelligence.png" alt="选择 Apple Intelligence 的 AI 设置 — 设备端模型已就绪" width="520">
+  <img src="screenshots/30-apple-intelligence.png" alt="选择 Apple Intelligence 的 AI 设置 — 设备端模型已就绪" width="520">
 </p>
 
 还内置了文本实用工具:Base64 编码/解码、大小写转换、JSON 格式化/压缩、
 去除重复行、合并行。
 
 <p align="center">
-  <img src="docs/screenshots/09-ai-menu.png" alt="带 AI 操作的转换菜单" width="340">
+  <img src="screenshots/09-ai-menu.png" alt="带 AI 操作的转换菜单" width="340">
 </p>
 
 ### Dock 预览 & 应用切换器
@@ -205,7 +138,7 @@ Clippy 会在**文本和截图**中发现可操作的内容，并将其变成一
 提示、内嵌标题栏,以及 (可选) 5 FPS 实时流。
 
 <p align="center">
-  <img src="docs/screenshots/17-dock-preview.png" alt="Dock 预览" width="520">
+  <img src="screenshots/17-dock-preview.png" alt="Dock 预览" width="520">
 </p>
 
 ### 自动输入的片段
@@ -215,14 +148,14 @@ Clippy 会检测触发字符、删除它,并粘贴展开后的内容。TextExpan
 内置且免费。
 
 <p align="center">
-  <img src="docs/screenshots/07-snippets-tab.png" alt="Snippets 选项卡" width="420">
+  <img src="screenshots/07-snippets-tab.png" alt="Snippets 选项卡" width="420">
 </p>
 
 每个片段都有自己的详情窗口:关键字、应用范围、模板正文,以及实时使用
 统计 (触发次数、最后使用时间)。
 
 <p align="center">
-  <img src="docs/screenshots/24-snippet-detail.png" alt="带有模板和使用统计的片段详情窗口" width="640">
+  <img src="screenshots/24-snippet-detail.png" alt="带有模板和使用统计的片段详情窗口" width="640">
 </p>
 
 **动态占位符** — 在粘贴的瞬间自动解析:
@@ -257,7 +190,7 @@ Clippy 会检测触发字符、删除它,并粘贴展开后的内容。TextExpan
 当前聚焦的应用中。
 
 <p align="center">
-  <img src="docs/screenshots/25-snippet-parameter-dialog.png" alt="带有实时预览的参数输入对话框" width="440">
+  <img src="screenshots/25-snippet-parameter-dialog.png" alt="带有实时预览的参数输入对话框" width="440">
 </p>
 
 支持的参数类型:
@@ -269,7 +202,7 @@ Clippy 会检测触发字符、删除它,并粘贴展开后的内容。TextExpan
 即可在任何片段中引用。修改一次变量,所有片段自动采用新值。
 
 <p align="center">
-  <img src="docs/screenshots/26-snippet-variables.png" alt="Settings 中的自定义片段变量" width="640">
+  <img src="screenshots/26-snippet-variables.png" alt="Settings 中的自定义片段变量" width="640">
 </p>
 
 **应用范围限定** — 将片段绑定到特定应用 (例如 Mail + Outlook),
@@ -288,7 +221,7 @@ Clippy 会检测触发字符、删除它,并粘贴展开后的内容。TextExpan
 你始终清楚自己在搜索什么。
 
 <p align="center">
-  <img src="docs/screenshots/03-search.png" alt="实时搜索筛选" width="420">
+  <img src="screenshots/03-search.png" alt="实时搜索筛选" width="420">
 </p>
 
 ### 固定 & 星标
@@ -297,13 +230,13 @@ Clippy 会检测触发字符、删除它,并粘贴展开后的内容。TextExpan
 包括 Clippy 的 **加密内容** 条目,用于任何敏感信息。
 
 <p align="center">
-  <img src="docs/screenshots/04-pinned.png" alt="带加密条目的固定区" width="420">
+  <img src="screenshots/04-pinned.png" alt="带加密条目的固定区" width="420">
 </p>
 
 将你想长期保存的内容加星标,然后跳转到 Starred 选项卡只查看这些。
 
 <p align="center">
-  <img src="docs/screenshots/05-starred.png" alt="Starred 选项卡" width="420">
+  <img src="screenshots/05-starred.png" alt="Starred 选项卡" width="420">
 </p>
 
 ### 按类型筛选
@@ -312,7 +245,7 @@ Clippy 会检测触发字符、删除它,并粘贴展开后的内容。TextExpan
 **Images**、Snippets、Starred。
 
 <p align="center">
-  <img src="docs/screenshots/06-images-tab.png" alt="仅图片选项卡" width="420">
+  <img src="screenshots/06-images-tab.png" alt="仅图片选项卡" width="420">
 </p>
 
 ### 右键菜单的强大功能
@@ -321,7 +254,7 @@ Clippy 会检测触发字符、删除它,并粘贴展开后的内容。TextExpan
 固定、加密、合并图片、删除。
 
 <p align="center">
-  <img src="docs/screenshots/08-context-menu.png" alt="右键上下文菜单" width="360">
+  <img src="screenshots/08-context-menu.png" alt="右键上下文菜单" width="360">
 </p>
 
 ### 详情窗口 — 操作栏 + 检查器
@@ -331,21 +264,21 @@ Clippy 会检测触发字符、删除它,并粘贴展开后的内容。TextExpan
 使用统计)。
 
 <p align="center">
-  <img src="docs/screenshots/10-detail-url.png" alt="URL 详情窗口" width="520">
+  <img src="screenshots/10-detail-url.png" alt="URL 详情窗口" width="520">
 </p>
 
 不同的内容类型有不同的处理方式 — JSON 有树状视图、Valid JSON 徽章和
 Raw 切换按钮。
 
 <p align="center">
-  <img src="docs/screenshots/11-detail-json.png" alt="JSON 详情视图" width="520">
+  <img src="screenshots/11-detail-json.png" alt="JSON 详情视图" width="520">
 </p>
 
 颜色有专属卡片:发光的色样,以及可在 HEX、RGB、HSL 之间一键切换并
 复制的菜单。
 
 <p align="center">
-  <img src="docs/screenshots/12-detail-color.png" alt="颜色详情视图" width="520">
+  <img src="screenshots/12-detail-color.png" alt="颜色详情视图" width="520">
 </p>
 
 ### 🏷 自动标题
@@ -357,11 +290,11 @@ Raw 切换按钮。
 在详情窗口中打开任意截图，**直接在图片上**选中文字 — 就像"照片"应用一样。复制、点击链接，一气呵成。语言标记让你一眼看清 Clippy 识别出的语言。
 
 <p align="center">
-  <img src="docs/screenshots/29-live-text.png" alt="用实况文本在截图上选中文字" width="640">
+  <img src="screenshots/29-live-text.png" alt="用实况文本在截图上选中文字" width="640">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/31-language-badge.png" alt="带检测语言标记的截图" width="420">
+  <img src="screenshots/31-language-badge.png" alt="带检测语言标记的截图" width="420">
 </p>
 
 ### 🧩 模板
@@ -386,7 +319,7 @@ INV-{编号} · {公司} · €{金额} · due {日期}
 右键点击任意链接 →**发送到手机**。弹出一个二维码，举起相机，链接就在那边打开了。无需配对、无需账号、不经过网络往返。
 
 <p align="center">
-  <img src="docs/screenshots/35-send-to-phone.png" alt="用于把链接发送到手机的二维码" width="420">
+  <img src="screenshots/35-send-to-phone.png" alt="用于把链接发送到手机的二维码" width="420">
 </p>
 
 ### 文件转换器
@@ -400,7 +333,7 @@ INV-{编号} · {公司} · €{金额} · due {日期}
 - **数据:** JSON、YAML、XML、CSV、PLIST
 
 <p align="center">
-  <img src="docs/screenshots/16-file-converter.png" alt="文件转换器" width="640">
+  <img src="screenshots/16-file-converter.png" alt="文件转换器" width="640">
 </p>
 
 ### Shelf
@@ -410,10 +343,18 @@ INV-{编号} · {公司} · €{金额} · due {日期}
 图片尺寸) 和批量操作。
 
 <p align="center">
-  <img src="docs/screenshots/15-shelf.png" alt="Shelf 窗口" width="520">
+  <img src="screenshots/15-shelf.png" alt="Shelf 窗口" width="520">
 </p>
 
 ---
+
+### 🌍 语言角标
+
+截图会带上 Clippy 识别出的语言的旗帜（🇹🇷 🇺🇸 🇯🇵 …）。
+
+<p align="center">
+  <img src="screenshots/31-language-badge.png" alt="截图上的语言角标" width="420">
+</p>
 
 ## 设置
 
@@ -425,7 +366,7 @@ General、Features、AI、Shortcuts、Snippets、Windows、Privacy、About。
 登录时启动、主题、面板尺寸、可见选项卡、自动更新检查。
 
 <p align="center">
-  <img src="docs/screenshots/19-settings-general.png" alt="Settings → General" width="520">
+  <img src="screenshots/19-settings-general.png" alt="Settings → General" width="520">
 </p>
 
 ### Features
@@ -434,7 +375,7 @@ General、Features、AI、Shortcuts、Snippets、Windows、Privacy、About。
 OCR、文件转换器、Shelf、Quick Preview。
 
 <p align="center">
-  <img src="docs/screenshots/20-settings-features.png" alt="Settings → Features" width="520">
+  <img src="screenshots/20-settings-features.png" alt="Settings → Features" width="520">
 </p>
 
 ### AI
@@ -444,7 +385,7 @@ OCR、文件转换器、Shelf、Quick Preview。
 会提供什么。
 
 <p align="center">
-  <img src="docs/screenshots/21-settings-ai.png" alt="Settings → AI" width="520">
+  <img src="screenshots/21-settings-ai.png" alt="Settings → AI" width="520">
 </p>
 
 ### Shortcuts
@@ -453,7 +394,7 @@ OCR、文件转换器、Shelf、Quick Preview。
 Sequential Copy/Paste、Clear Queue、Screenshot、App Switcher。
 
 <p align="center">
-  <img src="docs/screenshots/22-settings-shortcuts.png" alt="Settings → Shortcuts" width="520">
+  <img src="screenshots/22-settings-shortcuts.png" alt="Settings → Shortcuts" width="520">
 </p>
 
 ### Windows (Dock 预览)
@@ -462,40 +403,8 @@ Sequential Copy/Paste、Clear Queue、Screenshot、App Switcher。
 最大缓存大小。
 
 <p align="center">
-  <img src="docs/screenshots/23-settings-windows.png" alt="Settings → Windows" width="520">
+  <img src="screenshots/23-settings-windows.png" alt="Settings → Windows" width="520">
 </p>
-
----
-
-## 安装
-
-### 下载 DMG
-
-1. 从 **[Releases](https://github.com/yarasaa/Clippy/releases/latest)** 获取最新的 `.dmg`
-2. 双击,将 **Clippy.app** 拖到 `/Applications`
-3. 启动 — 简短的引导会帮你完成设置
-
-<p align="center">
-  <img src="docs/screenshots/18-onboarding.png" alt="引导界面" width="420">
-</p>
-
-### 自动更新
-
-Clippy 内置了 [Sparkle](https://sparkle-project.org/)。新版本每 24 小时
-在后台检查一次,或通过 **Settings → General → Check Now** 手动检查。
-所有更新都经过加密签名 (EdDSA),因此只有真正的 Clippy 才能将更新推送
-到你的设备上。
-
-### 从源码构建
-
-```bash
-git clone https://github.com/yarasaa/Clippy.git
-cd Clippy
-open Clippy.xcodeproj
-# 在 Xcode 中 Product → Run (⌘R)
-```
-
-要求:macOS 13+、Xcode 16+、Swift 5.9+。
 
 ---
 
@@ -511,7 +420,7 @@ open Clippy.xcodeproj
 | Sequential Copy | `⌘⇧C` |
 | Sequential Paste | `⌘⇧V` (覆盖) |
 | 截图 | `⌘⇧S` |
-| 屏幕取字 | `⇧⌘2` |
+| 屏幕取字 | `⌘⇧2` |
 | App Switcher | `⌘⇥` (启用时) |
 
 ### 面板内
@@ -547,41 +456,12 @@ Clippy 将所有内容存储在你的 Mac 上,位于你的用户账户下的 Cor
   持续有效 — 无论哪种方式,加密都保持开启。锁定图片会加密图片文件本身,
   而不仅仅是数据库记录 — 磁盘上的文件将无法读取,也不会保留缩略图。
 
-完整说明请参阅 [PRIVACY.md](PRIVACY.md) (即将推出)。
-
 ---
 
-## 贡献
+## 首次启动
 
-Clippy 是开源项目,非常欢迎社区贡献。
-
-- Bug / 功能请求: [GitHub Issues](https://github.com/yarasaa/Clippy/issues)
-- 代码贡献:fork、branch、向 `main` 发 PR
-- 较大改动:先开 issue 讨论方向
-
-发布 (仅限维护者) — 请参阅 [docs/SPARKLE_SETUP.md](docs/SPARKLE_SETUP.md)。
-
----
-
-## 致谢
-
-- **Sparkle** — 自动更新框架
-- **HotKey** — 全局键盘快捷键
-- **Ollama**、**OpenAI**、**Anthropic**、**Google** — AI 访问
-- 所有报告 bug、测试构建、推动 Ember 重设计的人们
-
-## 支持这个项目
-
-如果 Clippy 让你的生活更轻松,一杯咖啡就能让它继续:
+把 **Clippy.app** 拖到“应用程序”文件夹并打开后，简短的引导会帮你完成设置。
 
 <p align="center">
-  <a href="https://buymeacoffee.com/12hrsofficp">
-    <img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee" height="41">
-  </a>
+  <img src="screenshots/18-onboarding.png" alt="引导界面" width="420">
 </p>
-
----
-
-## 许可证
-
-MIT — 请参阅 [LICENSE](LICENSE)。
