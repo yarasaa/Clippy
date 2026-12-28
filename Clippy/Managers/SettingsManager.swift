@@ -370,10 +370,23 @@ class SettingsManager: ObservableObject {
     private init() {
         self.requireAuthForEncrypted = UserDefaults.standard.object(forKey: "requireAuthForEncrypted") as? Bool ?? true
         self.encryptedAuthReuseDuration = UserDefaults.standard.object(forKey: "encryptedAuthReuseDuration") as? Double ?? 60
-        self.showCodeTab = UserDefaults.standard.object(forKey: "showCodeTab") as? Bool ?? true
-        self.showImagesTab = UserDefaults.standard.object(forKey: "showImagesTab") as? Bool ?? true
-        self.showSnippetsTab = UserDefaults.standard.object(forKey: "showSnippetsTab") as? Bool ?? true
-        self.showFavoritesTab = UserDefaults.standard.object(forKey: "showFavoritesTab") as? Bool ?? true
+        // Visible tabs for a new install: Images and Starred on, Code and
+        // Snippets off. These keys are only written once someone changes the
+        // setting, so an existing user who never touched it has had all four
+        // shown by the old default — keep that for them, or an update would
+        // quietly hide tabs they use.
+        let defaults = UserDefaults.standard
+        let isExistingInstall = defaults.bool(forKey: "hasCompletedOnboarding")
+            || defaults.object(forKey: "SULastCheckTime") != nil
+        if isExistingInstall {
+            for key in ["showCodeTab", "showSnippetsTab"] where defaults.object(forKey: key) == nil {
+                defaults.set(true, forKey: key)
+            }
+        }
+        self.showCodeTab = defaults.object(forKey: "showCodeTab") as? Bool ?? false
+        self.showImagesTab = defaults.object(forKey: "showImagesTab") as? Bool ?? true
+        self.showSnippetsTab = defaults.object(forKey: "showSnippetsTab") as? Bool ?? false
+        self.showFavoritesTab = defaults.object(forKey: "showFavoritesTab") as? Bool ?? true
         // Removed: historyLimit / favoritesLimit / imagesLimit
         // (see note next to their @Published declarations)
         self.popoverWidth = UserDefaults.standard.object(forKey: "popoverWidth") as? Int ?? 380
