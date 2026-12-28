@@ -83,7 +83,7 @@ class ClipboardMonitor: ObservableObject {
     static func pollingInterval(idle: Duration) -> Duration {
         switch idle {
         case ..<Duration.seconds(1):  return .milliseconds(75)
-        case ..<Duration.seconds(10): return .milliseconds(500)
+        case ..<Duration.seconds(30): return .milliseconds(500)
         case ..<Duration.seconds(45): return .seconds(1)
         default: return .seconds(2)
         }

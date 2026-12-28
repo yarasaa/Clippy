@@ -7,7 +7,8 @@ final class CaptureRegression: XCTestCase {
     func testFastPollingIsLimitedToRecentActivity() {
         XCTAssertLessThan(ClipboardMonitor.pollingInterval(idle: .zero), .milliseconds(100))
         XCTAssertEqual(ClipboardMonitor.pollingInterval(idle: .seconds(1)), .milliseconds(500))
-        XCTAssertEqual(ClipboardMonitor.pollingInterval(idle: .seconds(10)), .seconds(1))
+        XCTAssertEqual(ClipboardMonitor.pollingInterval(idle: .seconds(22)), .milliseconds(500))
+        XCTAssertEqual(ClipboardMonitor.pollingInterval(idle: .seconds(30)), .seconds(1))
         XCTAssertEqual(ClipboardMonitor.pollingInterval(idle: .seconds(45)), .seconds(2))
     }
 
