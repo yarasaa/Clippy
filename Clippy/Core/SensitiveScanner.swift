@@ -18,8 +18,8 @@
 import AppKit
 import Vision
 
-nonisolated struct SensitiveFinding: Identifiable, Equatable {
-    enum Kind: Equatable {
+nonisolated struct SensitiveFinding: Identifiable, Equatable, Codable {
+    enum Kind: Equatable, Codable {
         case sensitive(SensitiveHit.Kind)   // checksum-validated: card, IBAN, ID, API key
         case email
         case phone
@@ -41,6 +41,7 @@ nonisolated struct SensitiveFinding: Identifiable, Equatable {
         }
     }
 
+    private enum CodingKeys: CodingKey { case kind, text, rect }
     let id = UUID()
     let kind: Kind
     /// What was matched. Shown in the review list so a finding can be

@@ -9,6 +9,14 @@
 /* Begin PBXBuildFile section */
 		72B441A22F9281F0002C80FE /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 72B441A12F9281F0002C80FE /* Sparkle */; };
 		AC5A5A672E7E22DD00184C3B /* HotKey in Frameworks */ = {isa = PBXBuildFile; productRef = AC5A5A662E7E22DD00184C3B /* HotKey */; };
+		C11A00000000000000000001 /* ClippyVision.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = C11A00000000000000000002 /* ClippyVision.xpc */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C11A00000000000000000030 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11A00000000000000000020 /* main.swift */; };
+		C11A00000000000000000031 /* VisionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11A00000000000000000021 /* VisionService.swift */; };
+		C11A00000000000000000032 /* SensitiveDataDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11A00000000000000000022 /* SensitiveDataDetector.swift */; };
+		C11A00000000000000000033 /* OCRLinkDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11A00000000000000000023 /* OCRLinkDetector.swift */; };
+		C11A00000000000000000034 /* SensitiveScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11A00000000000000000024 /* SensitiveScanner.swift */; };
+		C11A00000000000000000035 /* VisionOCR.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11A00000000000000000025 /* VisionOCR.swift */; };
+		C11A00000000000000000036 /* SensitiveScanRegions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C11A00000000000000000026 /* SensitiveScanRegions.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -19,12 +27,42 @@
 			remoteGlobalIDString = ACCEE1F22E7B0B480030C681;
 			remoteInfo = Clippy;
 		};
+		C11A00000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = ACCEE1EB2E7B0B480030C681 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C11A00000000000000000005;
+			remoteInfo = ClippyVision;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C11A00000000000000000004 /* Embed XPC Services */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/XPCServices;
+			dstSubfolderSpec = 1;
+			files = (
+				C11A00000000000000000001 /* ClippyVision.xpc in Embed XPC Services */,
+			);
+			name = "Embed XPC Services";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		AC1A80D02E8DDF18005497CD /* Clippy.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Clippy.entitlements; sourceTree = "<group>"; };
 		ACCEE1F32E7B0B480030C681 /* Clippy Dev.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Clippy Dev.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		C11900000000000000000002 /* ClippyTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ClippyTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C11A00000000000000000002 /* ClippyVision.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = ClippyVision.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
+		C11A00000000000000000019 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C11A00000000000000000020 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		C11A00000000000000000021 /* VisionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionService.swift; sourceTree = "<group>"; };
+		C11A00000000000000000022 /* SensitiveDataDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensitiveDataDetector.swift; sourceTree = "<group>"; };
+		C11A00000000000000000023 /* OCRLinkDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OCRLinkDetector.swift; sourceTree = "<group>"; };
+		C11A00000000000000000024 /* SensitiveScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensitiveScanner.swift; sourceTree = "<group>"; };
+		C11A00000000000000000025 /* VisionOCR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionOCR.swift; sourceTree = "<group>"; };
+		C11A00000000000000000026 /* SensitiveScanRegions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensitiveScanRegions.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -70,6 +108,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C11A00000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -78,6 +123,7 @@
 			children = (
 				AC1A80D02E8DDF18005497CD /* Clippy.entitlements */,
 				ACCEE1F52E7B0B480030C681 /* Clippy */,
+				C11A00000000000000000012 /* ClippyVision */,
 				C11900000000000000000003 /* Tests */,
 				ACCEE1F42E7B0B480030C681 /* Products */,
 			);
@@ -88,9 +134,34 @@
 			children = (
 				ACCEE1F32E7B0B480030C681 /* Clippy Dev.app */,
 				C11900000000000000000002 /* ClippyTests.xctest */,
+				C11A00000000000000000002 /* ClippyVision.xpc */,
 			);
 			name = Products;
 			sourceTree = "<group>";
+		};
+		C11A00000000000000000012 /* ClippyVision */ = {
+			isa = PBXGroup;
+			children = (
+				C11A00000000000000000019 /* Info.plist */,
+				C11A00000000000000000020 /* main.swift */,
+				C11A00000000000000000013 /* Shared */,
+			);
+			path = ClippyVision;
+			sourceTree = "<group>";
+		};
+		C11A00000000000000000013 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				C11A00000000000000000021 /* VisionService.swift */,
+				C11A00000000000000000022 /* SensitiveDataDetector.swift */,
+				C11A00000000000000000023 /* OCRLinkDetector.swift */,
+				C11A00000000000000000024 /* SensitiveScanner.swift */,
+				C11A00000000000000000025 /* VisionOCR.swift */,
+				C11A00000000000000000026 /* SensitiveScanRegions.swift */,
+			);
+			name = Shared;
+			path = Clippy/Core;
+			sourceTree = SOURCE_ROOT;
 		};
 /* End PBXGroup section */
 
@@ -102,10 +173,12 @@
 				ACCEE1EF2E7B0B480030C681 /* Sources */,
 				ACCEE1F02E7B0B480030C681 /* Frameworks */,
 				ACCEE1F12E7B0B480030C681 /* Resources */,
+				C11A00000000000000000004 /* Embed XPC Services */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				C11A00000000000000000008 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				ACCEE1F52E7B0B480030C681 /* Clippy */,
@@ -139,6 +212,22 @@
 			productReference = C11900000000000000000002 /* ClippyTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		C11A00000000000000000005 /* ClippyVision */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C11A00000000000000000006 /* Build configuration list for PBXNativeTarget "ClippyVision" */;
+			buildPhases = (
+				C11A00000000000000000009 /* Sources */,
+				C11A00000000000000000007 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ClippyVision;
+			productName = ClippyVision;
+			productReference = C11A00000000000000000002 /* ClippyVision.xpc */;
+			productType = "com.apple.product-type.xpc-service";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -155,6 +244,9 @@
 					C11900000000000000000005 = {
 						CreatedOnToolsVersion = 26.0;
 						TestTargetID = ACCEE1F22E7B0B480030C681;
+					};
+					C11A00000000000000000005 = {
+						CreatedOnToolsVersion = 26.0;
 					};
 				};
 			};
@@ -178,6 +270,7 @@
 			targets = (
 				ACCEE1F22E7B0B480030C681 /* Clippy */,
 				C11900000000000000000005 /* ClippyTests */,
+				C11A00000000000000000005 /* ClippyVision */,
 			);
 		};
 /* End PBXProject section */
@@ -207,6 +300,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C11A00000000000000000009 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C11A00000000000000000030 /* main.swift in Sources */,
+				C11A00000000000000000031 /* VisionService.swift in Sources */,
+				C11A00000000000000000032 /* SensitiveDataDetector.swift in Sources */,
+				C11A00000000000000000033 /* OCRLinkDetector.swift in Sources */,
+				C11A00000000000000000034 /* SensitiveScanner.swift in Sources */,
+				C11A00000000000000000035 /* VisionOCR.swift in Sources */,
+				C11A00000000000000000036 /* SensitiveScanRegions.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -214,6 +321,11 @@
 			isa = PBXTargetDependency;
 			target = ACCEE1F22E7B0B480030C681 /* Clippy */;
 			targetProxy = C11900000000000000000001 /* PBXContainerItemProxy */;
+		};
+		C11A00000000000000000008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C11A00000000000000000005 /* ClippyVision */;
+			targetProxy = C11A00000000000000000003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -469,6 +581,48 @@
 			};
 			name = Release;
 		};
+		C11A00000000000000000010 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NDA9449T84;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ClippyVision/Info.plist;
+				MACOSX_DEPLOYMENT_TARGET = 13.5;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yarasa.Clippy.dev.Vision;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		C11A00000000000000000011 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NDA9449T84;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ClippyVision/Info.plist;
+				MACOSX_DEPLOYMENT_TARGET = 13.5;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yarasa.Clippy.Vision;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -495,6 +649,15 @@
 			buildConfigurations = (
 				C11900000000000000000010 /* Debug */,
 				C11900000000000000000011 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C11A00000000000000000006 /* Build configuration list for PBXNativeTarget "ClippyVision" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C11A00000000000000000010 /* Debug */,
+				C11A00000000000000000011 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

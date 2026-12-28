@@ -10,7 +10,6 @@ import AppKit
 import Combine
 import SwiftUI
 import CoreData
-import Vision
 import NaturalLanguage
 
 extension Notification.Name {
@@ -230,45 +229,16 @@ class ClipboardMonitor: ObservableObject {
     }
 
     func recognizeText(for item: ClipboardItemEntity) async {
-        guard !item.isEncrypted, item.contentType == "image",
-              let imagePath = item.content,
-              let image = loadImage(from: imagePath) else {
-            return
-        }
-
-        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            return
-        }
-        let request = VNRecognizeTextRequest { (request, error) in
-            guard let observations = request.results as? [VNRecognizedTextObservation], error == nil else {
-                return
-            }
-
-            let recognizedStrings = observations.compactMap { observation in
-                return observation.topCandidates(1).first?.string
-            }
-
-            guard !recognizedStrings.isEmpty else {
-                return
-            }
-
-            let fullText = recognizedStrings.joined(separator: "\n")
-
-            let ocrItem = ClipboardItem(contentType: .text(fullText), date: Date(), isCode: self.isLikelyCode(fullText), sourceAppName: "Clippy OCR", sourceAppBundleIdentifier: "com.yarasa.Clippy.OCR")
-            self.addNewItem(ocrItem)
-        }
-
-        var languages: [String] = []
-        let currentLanguageCode = SettingsManager.shared.appLanguage
-        if currentLanguageCode == "tr" {
-            languages.append("tr-TR")
-        }
-        languages.append("en-US")
-
-        request.recognitionLevel = .accurate
-        request.recognitionLanguages = languages
-
-        try? VNImageRequestHandler(cgImage: cgImage, options: [:]).perform([request])
+        guard !item.isDeleted, !item.isEncrypted, item.contentType == "image",
+              let path = item.content, !SecureStore.isSealedFile(path),
+              let directory = getImagesDirectory() else { return }
+        let hint = SettingsManager.shared.appLanguage
+        let url = directory.appendingPathComponent(path)
+        let text = await VisionClient.fileText(url, mode: .manual, hint: hint)
+        guard !Task.isCancelled, !text.isEmpty, !item.isDeleted, item.managedObjectContext != nil,
+              !item.isEncrypted, item.contentType == "image", item.content == path else { return }
+        addNewItem(ClipboardItem(contentType: .text(text), date: Date(), isCode: isLikelyCode(text),
+                                 sourceAppName: "Clippy OCR", sourceAppBundleIdentifier: "com.yarasa.Clippy.OCR"))
     }
 
     func addNewItem(_ item: ClipboardItem) {

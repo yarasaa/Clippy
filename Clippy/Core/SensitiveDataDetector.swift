@@ -18,7 +18,7 @@
 import Foundation
 
 nonisolated struct SensitiveHit: Equatable, Hashable {
-    enum Kind: String {
+    enum Kind: String, Codable {
         case creditCard
         case iban
         case apiKey

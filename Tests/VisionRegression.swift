@@ -25,6 +25,40 @@ final class VisionRegression: XCTestCase {
     }
 
     @MainActor
+    func testEmbeddedVisionServiceMatchesEditorAndHistoryOCR() async throws {
+        let size = CGSize(width: 1360, height: 260)
+        let image = emailImage(size: size)
+        let findings = try await VisionClient.remoteScan(image, size: size, hint: "en")
+        XCTAssertEqual(findings.filter { $0.kind == .email }.count, 2)
+        XCTAssertEqual(findings, try SensitiveScanner.scan(cgImage: image, size: size, primaryHint: "en"))
+        let jpeg = try XCTUnwrap(NSImage(cgImage: image, size: size).storageJPEGData())
+        let text = try await VisionClient.remoteText(jpeg, mode: .history, hint: "en")
+        XCTAssertEqual(text.filter { $0 == "@" }.count, 2)
+        let pixels = try XCTUnwrap(VisionInput.decode(jpeg, history: true))
+        XCTAssertEqual(text, VisionOCR.recognizeText(in: pixels, primaryHint: "en"))
+        let manual = try await VisionClient.remoteText(jpeg, mode: .manual, hint: "en")
+        XCTAssertEqual(manual, VisionOCR.manualText(in: pixels, primaryHint: "en"))
+        do {
+            _ = try await VisionClient.remoteText(Data(), mode: .history, hint: "en")
+            XCTFail("A decode failure must not be reported as an empty successful scan")
+        } catch VisionClient.Failure.invalidResponse { }
+    }
+
+    @MainActor
+    func testCancellingEditorScanDoesNotCancelHistory() async throws {
+        let size = CGSize(width: 1360, height: 260)
+        let image = emailImage(size: size)
+        let jpeg = try XCTUnwrap(NSImage(cgImage: image, size: size).storageJPEGData())
+        let scan = Task.detached { try await VisionClient.scan(image, size: size, hint: "en") }
+        async let history = VisionClient.remoteText(jpeg, mode: .history, hint: "en")
+        try await Task.sleep(for: .milliseconds(15))
+        scan.cancel()
+        _ = await scan.result
+        let text = try await history
+        XCTAssertEqual(text.filter { $0 == "@" }.count, 2)
+    }
+
+    @MainActor
     func testTwoEmailOccurrencesAreBothCoveredInRenderedOCR() throws {
         let size = CGSize(width: 1360, height: 260)
         let image = emailImage(size: size)
@@ -49,7 +83,7 @@ final class VisionRegression: XCTestCase {
     }
 
     @MainActor
-    func testSmallTextInRetinaScreenshotKeepsPositionAfterCropping() throws {
+    func testSmallTextInRetinaScreenshotKeepsPositionAfterCropping() async throws {
         let size = CGSize(width: 1440, height: 900)
         let image = try smallTextImage(size: size, scale: 2, lines: ["demo@example.org, info@example.org"],
                                        fontSize: 8, origin: CGPoint(x: 845, y: 625))
@@ -57,7 +91,7 @@ final class VisionRegression: XCTestCase {
         XCTAssertGreaterThan(plan.primary.rect.minX, 0)
         XCTAssertGreaterThan(plan.primary.rect.minY, 0)
         XCTAssertGreaterThan(plan.primary.magnification, 1)
-        let hits = try SensitiveScanner.scan(cgImage: image, size: size, primaryHint: "en")
+        let hits = try await VisionClient.remoteScan(image, size: size, hint: "en")
             .filter { $0.kind == .email }.sorted { $0.rect.midX < $1.rect.midX }
         XCTAssertEqual(hits.count, 2)
         for (hit, x) in zip(hits, [875, 956]) {
@@ -78,7 +112,7 @@ final class VisionRegression: XCTestCase {
     }
 
     @MainActor
-    func testCloseRowsAndTightDigitsKeepBothIDs() throws {
+    func testCloseRowsAndTightDigitsKeepBothIDs() async throws {
         let size = CGSize(width: 640, height: 145)
         let ids = ["19191909122", "10000000078"]
         for stacked in [false, true] {
@@ -87,7 +121,7 @@ final class VisionRegression: XCTestCase {
                 fontSize: stacked ? 14 : 8, origin: CGPoint(x: 32, y: size.height / 2),
                 tracking: stacked ? 0 : -0.055
             )
-            let hits = try SensitiveScanner.scan(cgImage: image, size: size, primaryHint: "en")
+            let hits = try await VisionClient.remoteScan(image, size: size, hint: "en")
             XCTAssertEqual(hits.count, 2)
             XCTAssertEqual(Set(hits.filter { $0.kind == .sensitive(.tcKimlik) }.map(\.text)), Set(ids))
             XCTAssertTrue(hits.contains { $0.rect.contains(CGPoint(x: 52, y: 70)) })

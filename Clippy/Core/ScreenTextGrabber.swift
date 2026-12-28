@@ -77,7 +77,7 @@ final class ScreenTextGrabber {
                 return
             }
 
-            let text = VisionOCR.recognizeText(in: cgImage, primaryHint: appLanguage)
+            let text = await VisionClient.text(cgImage, hint: appLanguage)
             await MainActor.run {
                 if text.isEmpty {
                     GrabHUD.show("No text found")

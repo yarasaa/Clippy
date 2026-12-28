@@ -55,6 +55,19 @@ nonisolated enum VisionOCR {
             .joined(separator: "\n")
     }
 
+    /// The explicit action in item details historically uses a fixed
+    /// language list and the full resolution original.
+    static func manualText(in image: CGImage, primaryHint: String) -> String {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = primaryHint == "tr" ? ["tr-TR", "en-US"] : ["en-US"]
+        do {
+            try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+            return request.results?.compactMap { $0.topCandidates(1).first?.string }
+                .joined(separator: "\n") ?? ""
+        } catch { return "" }
+    }
+
     /// The same pass, keeping where each line was found.
     ///
     /// The observations always carried this; the text-only path threw it
