@@ -13,6 +13,11 @@ import SwiftUI
 /// Texts longer than this are treated as plain text to prevent UI freezes.
 private let kMaxDetectionLength = 50_000
 
+private func canDetectContent(in text: String) -> Bool {
+    text.utf8.count <= kMaxDetectionLength ||
+        text.index(text.startIndex, offsetBy: kMaxDetectionLength + 1, limitedBy: text.endIndex) == nil
+}
+
 struct ClipboardItem: Identifiable, Equatable, Hashable, Codable {
     enum ContentType: Codable {
         case text(String)
@@ -61,7 +66,7 @@ struct ClipboardItem: Identifiable, Equatable, Hashable, Codable {
     }
 
     var isJSON: Bool {
-        guard isText, content.count <= kMaxDetectionLength else { return false }
+        guard isText, canDetectContent(in: content) else { return false }
         let trimmedContent = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (trimmedContent.hasPrefix("{") && trimmedContent.hasSuffix("}")) || (trimmedContent.hasPrefix("[") && trimmedContent.hasSuffix("]")),
               let data = trimmedContent.data(using: .utf8) else { return false }
@@ -93,7 +98,7 @@ struct ClipboardItem: Identifiable, Equatable, Hashable, Codable {
         self.lastUsedDate = lastUsedDate
 
         // Skip detection if disabled or text is too long
-        if enableContentDetection && contentString.count <= kMaxDetectionLength {
+        if enableContentDetection && canDetectContent(in: contentString) {
             self.isURL = Self.checkIfURL(contentString)
             self.isHexColor = Self.checkIfHexColor(contentString)
             self.detectedDate = Self.detectDate(in: contentString)
@@ -152,7 +157,7 @@ extension ClipboardItem {
         self.lastUsedDate = try container.decodeIfPresent(Date.self, forKey: .lastUsedDate)
         self.detectedDate = try container.decodeIfPresent(Date.self, forKey: .detectedDate)
 
-        if contentString.count <= kMaxDetectionLength {
+        if canDetectContent(in: contentString) {
             self.isURL = Self.checkIfURL(contentString)
             self.isHexColor = Self.checkIfHexColor(contentString)
             self.color = Self.createColor(from: contentString)
@@ -198,14 +203,10 @@ private extension ClipboardItem {
         return content.trimmingCharacters(in: .whitespacesAndNewlines).range(of: hexColorPattern, options: .regularExpression) != nil
     }
 
+    static let dateDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue)
+
     static func detectDate(in text: String) -> Date? {
-        do {
-            let detector = try NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue)
-            let matches = detector.matches(in: text, options: [], range: NSRange(location: 0, length: text.utf16.count))
-            return matches.first?.date
-        } catch {
-            return nil
-        }
+        dateDetector?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))?.date
     }
 
     static func createColor(from content: String) -> Color? {

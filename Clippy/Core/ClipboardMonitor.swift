@@ -74,16 +74,18 @@ class ClipboardMonitor: ObservableObject {
     private var changeCount: Int
     private var monitoringTask: Task<Void, Error>?
     private var saveTask: Task<Void, Never>?
+    private var firstPendingSave: ContinuousClock.Instant?
 
-    // Adaptive polling: tightens when activity is detected, relaxes when idle.
-    // This gives sub-second responsiveness during active copy/paste
-    // while dropping to a 2 s cadence during long idle stretches.
-    private let activeInterval: TimeInterval = 0.5
-    private let mediumInterval: TimeInterval = 1.0
-    private let idleInterval: TimeInterval   = 2.0
-    private let mediumIdleThreshold: TimeInterval = 10.0
-    private let fullIdleThreshold: TimeInterval   = 45.0
-    private var lastActivityAt: Date = Date()
+    // Only pay for frequent checks immediately after an actual change.
+    // The next deadline includes the time already spent processing the item.
+    static func pollingInterval(idle: Duration) -> Duration {
+        switch idle {
+        case ..<Duration.seconds(1):  return .milliseconds(75)
+        case ..<Duration.seconds(10): return .milliseconds(500)
+        case ..<Duration.seconds(45): return .seconds(1)
+        default: return .seconds(2)
+        }
+    }
 
     /// Not private: ClipboardMonitor+Security is a separate file and
     /// needs the same context, so its edits land in the same save.
@@ -97,23 +99,19 @@ class ClipboardMonitor: ObservableObject {
         self.changeCount = changeCount
     }
 
-    func startMonitoring(interval: TimeInterval = 0.5) {
-        monitoringTask = Task {
+    func startMonitoring() {
+        guard monitoringTask == nil else { return }
+        monitoringTask = Task { [weak self] in
+            let clock = ContinuousClock()
+            // Start at the normal rate until the first real change.
+            var lastChange = clock.now - .seconds(1)
             while !Task.isCancelled {
-                let didChange = await checkClipboard()
-                if didChange {
-                    self.lastActivityAt = Date()
-                }
-                let idle = Date().timeIntervalSince(self.lastActivityAt)
-                let nextInterval: TimeInterval
-                if idle < self.mediumIdleThreshold {
-                    nextInterval = self.activeInterval
-                } else if idle < self.fullIdleThreshold {
-                    nextInterval = self.mediumInterval
-                } else {
-                    nextInterval = self.idleInterval
-                }
-                try await Task.sleep(for: .seconds(nextInterval))
+                let started = clock.now
+                guard let changed = await self?.checkClipboard() else { return }
+                if changed { lastChange = started }
+                let elapsed = started - lastChange
+                let interval = Self.pollingInterval(idle: elapsed)
+                try await clock.sleep(until: started + interval, tolerance: .milliseconds(4))
             }
         }
     }
@@ -121,13 +119,7 @@ class ClipboardMonitor: ObservableObject {
     func stopMonitoring() {
         monitoringTask?.cancel()
         monitoringTask = nil
-        saveTask?.cancel()
-        saveTask = nil
-    }
-
-    func setMonitoringInterval(_ interval: TimeInterval) {
-        stopMonitoring()
-        startMonitoring(interval: interval)
+        if saveTask != nil { saveContext() }
     }
 
     static func shouldIgnorePasteboard(_ types: [NSPasteboard.PasteboardType]) -> Bool {
@@ -141,41 +133,36 @@ class ClipboardMonitor: ObservableObject {
     @discardableResult
     private func checkClipboard() async -> Bool {
         let pb = NSPasteboard.general
-        if pb.changeCount != changeCount {
-            changeCount = pb.changeCount
+        let observedChange = pb.changeCount
+        if observedChange != changeCount {
+            changeCount = observedChange
 
             if Self.shouldIgnorePasteboard(pb.types ?? []) {
                 return true
             }
 
-            let frontmostApp = NSWorkspace.shared.frontmostApplication
+            let settings = SettingsManager.shared
+            let frontmostApp = settings.enableSourceAppTracking ? NSWorkspace.shared.frontmostApplication : nil
             let sourceAppName = frontmostApp?.localizedName
             let sourceAppBundleIdentifier = frontmostApp?.bundleIdentifier
 
-            let settings = SettingsManager.shared
-
             if let str = pb.string(forType: .string), !str.isEmpty {
-                // Check duplicates if enabled
-                if settings.enableDuplicateDetection && isDuplicateText(str) {
+                let textToStore = Self.storableText(str, limit: settings.maxTextStorageLength)
+                if settings.enableDuplicateDetection && isDuplicateText(textToStore) {
                     return true
                 }
 
-                // Truncate extremely long texts based on settings
-                let maxStorageLength = settings.maxTextStorageLength
-                let textToStore = (maxStorageLength != Int.max && str.count > maxStorageLength) ? String(str.prefix(maxStorageLength)) : str
-                let isCode = settings.enableAutoCodeDetection ? self.isLikelyCode(textToStore) : false
-                let appName = settings.enableSourceAppTracking ? sourceAppName : nil
-                let appBundle = settings.enableSourceAppTracking ? sourceAppBundleIdentifier : nil
-                let item = ClipboardItem(contentType: .text(textToStore), date: Date(), isCode: isCode, sourceAppName: appName, sourceAppBundleIdentifier: appBundle, enableContentDetection: settings.enableContentDetection)
+                let isCode = settings.enableAutoCodeDetection && isLikelyCode(textToStore)
+                let item = ClipboardItem(contentType: .text(textToStore), date: Date(), isCode: isCode,
+                                         sourceAppName: sourceAppName, sourceAppBundleIdentifier: sourceAppBundleIdentifier,
+                                         enableContentDetection: settings.enableContentDetection)
                 addNewItem(item)
 
                 return true
             }
 
-            if let image = pb.readObjects(forClasses: [NSImage.self], options: nil)?.first as? NSImage {
-                guard SettingsManager.shared.showImagesTab else {
-                    return true
-                }
+            if settings.showImagesTab,
+               let image = pb.readObjects(forClasses: [NSImage.self], options: nil)?.first as? NSImage {
                 await self.saveImageInBackground(image, sourceAppName: sourceAppName, sourceAppBundleIdentifier: sourceAppBundleIdentifier)
                 return true
             }
@@ -305,7 +292,8 @@ class ClipboardMonitor: ObservableObject {
             // Long text → queue an AI title so the card list stays
             // scannable. Service self-gates on settings + local-only
             // providers and skips snippets/encrypted at write time.
-            if text.count >= AutoTitleService.minTextLength {
+            if AutoTitleService.isEligible,
+               text.index(text.startIndex, offsetBy: AutoTitleService.minTextLength, limitedBy: text.endIndex) != nil {
                 AutoTitleService.shared.requestTitle(for: item.id)
             }
             if !item.isEncrypted, !item.isCode, TemplateGenerator.isEligible {
@@ -481,7 +469,14 @@ class ClipboardMonitor: ObservableObject {
         }
     }
 
-    private func isDuplicateText(_ text: String) -> Bool {
+    /// UTF-8 length is an upper bound on the number of graphemes. Only
+    /// walk the requested prefix when storage could actually truncate it.
+    static func storableText(_ text: String, limit: Int) -> String {
+        guard limit > 0, limit < Int.max, text.utf8.count > limit else { return text }
+        return String(text.prefix(limit))
+    }
+
+    func isDuplicateText(_ text: String) -> Bool {
         // Original CoreData-based duplicate detection — most reliable.
         // The earlier fingerprint optimization caused some captures to be
         // incorrectly treated as duplicates and skipped.
@@ -494,28 +489,8 @@ class ClipboardMonitor: ObservableObject {
             guard let lastItem = try viewContext.fetch(fetchRequest).first,
                   let lastContent = lastItem.content else { return false }
 
-            // Cheap reject first: different lengths can't be equal, and
-            // `count` on a String is O(n) but far cheaper than comparing.
-            guard lastContent.count == text.count else { return false }
-
-            // Full equality, at every size.
-            //
-            // This used to take a shortcut past 100k characters — same
-            // length, same first 1000 and last 1000 characters counted as
-            // a duplicate. That is the exact failure the comment above
-            // describes: edit something in the middle of a large file
-            // without changing its length (a number, a hex colour, a name
-            // of equal length), copy it again, and the new version was
-            // silently dropped. The user thinks they copied it; the
-            // history still holds the old one.
-            //
-            // The shortcut was there for speed and was costing it. Measured
-            // on a 1 MB string: full `==` is 2.0 ms, the prefix/suffix
-            // version 3.0 ms — `suffix(1000)` has to walk the string to
-            // find its own start, so the "optimization" did more work than
-            // the comparison it replaced. This runs once per clipboard
-            // change. The long-text freeze it was meant to help came from
-            // `isLikelyCode`'s regex, which has its own guard.
+            // Preserve exact equality, including changes in the middle of
+            // large strings. Computing two grapheme counts first is slower.
             return lastContent == text
         } catch {
             return false
@@ -1221,9 +1196,7 @@ class ClipboardMonitor: ObservableObject {
         // actor for every copy, so a 10K window on a big paste was a
         // noticeable hitch.
         let maxAnalysisLength = 4_000
-        let content = (text.count > maxAnalysisLength
-                       ? String(text.prefix(maxAnalysisLength))
-                       : text).trimmingCharacters(in: .whitespacesAndNewlines)
+        let content = text.prefix(maxAnalysisLength).trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard content.count >= 12 else { return false }
 
@@ -1349,22 +1322,28 @@ class ClipboardMonitor: ObservableObject {
     }
 
     func scheduleSave() {
+        let clock = ContinuousClock()
+        let now = clock.now
         saveTask?.cancel()
-
-        saveTask = Task {
-            do {
-                try await Task.sleep(for: .seconds(0.5))
-                saveContext()
-            } catch {
-                // Intentionally empty: the only thing that throws here is the
-                // sleep, and it throws precisely because the line above
-                // cancelled it to coalesce a burst of saves. Nothing to
-                // report — this is the debounce working.
-            }
+        let first = firstPendingSave ?? now
+        firstPendingSave = first
+        // Coalesce bursts without deferring writes indefinitely.
+        if now - first >= .seconds(2) {
+            saveContext()
+            return
+        }
+        let deadline = min(now + .milliseconds(500), first + .seconds(2))
+        saveTask = Task { [weak self] in
+            do { try await clock.sleep(until: deadline) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.saveContext()
         }
     }
 
     func saveContext() {
+        saveTask?.cancel()
+        saveTask = nil
+        firstPendingSave = nil
         guard viewContext.hasChanges else { return }
 
         let insertedCount = viewContext.insertedObjects.count
