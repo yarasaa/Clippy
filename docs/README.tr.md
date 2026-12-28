@@ -13,7 +13,7 @@ Ne kopyalarsan kopyala, sonra yine bul; sadece bir resimde gördüğün metni bi
     <img src="https://img.shields.io/github/v/release/yarasaa/Clippy?label=indir&style=flat-square&color=E8833A" alt="Son sürüm">
   </a>
   <a href="https://github.com/yarasaa/Clippy/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/yarasaa/Clippy?style=flat-square&color=E8833A" alt="Lisans">
+    <img src="https://img.shields.io/badge/license-MIT-E8833A?style=flat-square" alt="Lisans">
   </a>
   <img src="https://img.shields.io/badge/macOS-13%2B-E8833A?style=flat-square" alt="macOS 13+">
   <a href="https://buymeacoffee.com/12hrsofficp">

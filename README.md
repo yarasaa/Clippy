@@ -13,7 +13,7 @@ Free, open source, and nothing you copy leaves your Mac.
     <img src="https://img.shields.io/github/v/release/yarasaa/Clippy?label=download&style=flat-square&color=E8833A" alt="Latest release">
   </a>
   <a href="https://github.com/yarasaa/Clippy/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/yarasaa/Clippy?style=flat-square&color=E8833A" alt="License">
+    <img src="https://img.shields.io/badge/license-MIT-E8833A?style=flat-square" alt="License">
   </a>
   <img src="https://img.shields.io/badge/macOS-13%2B-E8833A?style=flat-square" alt="macOS 13+">
   <a href="https://buymeacoffee.com/12hrsofficp">
