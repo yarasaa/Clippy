@@ -169,4 +169,6 @@ Built with [Sparkle](https://sparkle-project.org/) and [HotKey](https://github.c
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+Clippy is open source under the [MIT License](LICENSE).
+
+Copyright (c) 2025 Mehmet Akbaba
