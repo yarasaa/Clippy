@@ -8,6 +8,8 @@ import SwiftUI
 struct DrawingCanvasView: View {
     let image: NSImage
     @ObservedObject var viewModel: ScreenshotEditorViewModel
+    /// Redraws the canvas when text boxes for a text blur/erase arrive.
+    @ObservedObject private var textRegionStore = TextRegionStore.shared
     @Binding var selectedTool: DrawingTool
     @Binding var selectedColor: Color
     @Binding var selectedLineWidth: CGFloat
@@ -1599,8 +1601,13 @@ struct DrawingCanvasView: View {
             }
         case .pixelate:
             context.opacity = 1.0
+            // Filter the image region under the annotation, not the canvas
+            // rect read as image coordinates — those differ whenever the
+            // image is scaled to fit, and the preview showed the wrong area.
             if let nsImage = nsImage,
-               let pixelatedImg = applyPixelateFilter(to: nsImage, in: rect) {
+               let pixelatedImg = applyPixelateFilter(
+                   to: nsImage,
+                   in: CanvasImageMapping(imageSize: nsImage.size, canvasSize: self.canvasSize).toImage(rect)) {
                 context.draw(Image(nsImage: pixelatedImg), in: rect)
             } else {
                 context.fill(Path(rect), with: .color(.gray.opacity(0.7)))
@@ -1783,17 +1790,23 @@ struct DrawingCanvasView: View {
             switch annotation.blurMode {
             case .full:
                 if let nsImage = nsImage,
-                   let blurredImg = applyGaussianBlurFilter(to: nsImage, in: rect, radius: annotation.blurRadius) {
+                   let blurredImg = applyGaussianBlurFilter(
+                       to: nsImage,
+                       in: CanvasImageMapping(imageSize: nsImage.size, canvasSize: self.canvasSize).toImage(rect),
+                       radius: annotation.blurRadius) {
                     context.draw(Image(nsImage: blurredImg), in: rect)
                 } else {
                     context.fill(Path(rect), with: .color(.gray.opacity(0.3)))
                 }
             case .textOnly:
+                // Text boxes live in image coordinates; `rect` is on the
+                // canvas. Convert the region in, and each box back out —
+                // otherwise any zoom other than 1:1 puts the blur off the text.
                 if let nsImage = nsImage {
-                    let textRects = TextRegionDetector.detectTextRegions(in: nsImage, within: rect)
-                    for textRect in textRects {
-                        if let blurredImg = applyGaussianBlurFilter(to: nsImage, in: textRect, radius: annotation.blurRadius) {
-                            context.draw(Image(nsImage: blurredImg), in: textRect)
+                    let map = CanvasImageMapping(imageSize: nsImage.size, canvasSize: self.canvasSize)
+                    for box in TextRegionDetector.detectTextRegions(in: nsImage, within: map.toImage(rect)) {
+                        if let blurredImg = applyGaussianBlurFilter(to: nsImage, in: box, radius: annotation.blurRadius) {
+                            context.draw(Image(nsImage: blurredImg), in: map.toCanvas(box))
                         }
                     }
                 }
@@ -1801,9 +1814,9 @@ struct DrawingCanvasView: View {
                 context.fill(Path(rect), with: .color(.white))
             case .textErase:
                 if let nsImage = nsImage {
-                    let textRects = TextRegionDetector.detectTextRegions(in: nsImage, within: rect)
-                    for textRect in textRects {
-                        context.fill(Path(textRect), with: .color(.white))
+                    let map = CanvasImageMapping(imageSize: nsImage.size, canvasSize: self.canvasSize)
+                    for box in TextRegionDetector.detectTextRegions(in: nsImage, within: map.toImage(rect)) {
+                        context.fill(Path(map.toCanvas(box)), with: .color(.white))
                     }
                 }
             }
@@ -2163,5 +2176,34 @@ private func drawArrowhead(
 
     case .none:
         break
+    }
+}
+
+/// Same aspect-fit transform the canvas uses to place annotations, so
+/// image-space results (text boxes) can be drawn where they belong.
+private struct CanvasImageMapping {
+    let scale: CGFloat
+    let offset: CGPoint
+
+    init(imageSize: CGSize, canvasSize: CGSize) {
+        guard imageSize.width > 0, imageSize.height > 0 else {
+            scale = 1; offset = .zero; return
+        }
+        scale = min(canvasSize.width / imageSize.width, canvasSize.height / imageSize.height)
+        offset = CGPoint(x: (canvasSize.width - imageSize.width * scale) / 2,
+                         y: (canvasSize.height - imageSize.height * scale) / 2)
+    }
+
+    func toImage(_ rect: CGRect) -> CGRect {
+        let r = rect.standardized
+        guard scale > 0 else { return r }
+        return CGRect(x: (r.minX - offset.x) / scale, y: (r.minY - offset.y) / scale,
+                      width: r.width / scale, height: r.height / scale)
+    }
+
+    func toCanvas(_ rect: CGRect) -> CGRect {
+        let r = rect.standardized
+        return CGRect(x: r.minX * scale + offset.x, y: r.minY * scale + offset.y,
+               width: r.width * scale, height: r.height * scale)
     }
 }

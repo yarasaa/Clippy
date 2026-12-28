@@ -15,6 +15,8 @@ struct ScreenshotEditorView: View {
     var clipboardMonitor: ClipboardMonitor
 
     @StateObject private var viewModel = ScreenshotEditorViewModel()
+    /// Redraws the canvas when text boxes for a text blur/erase arrive.
+    @ObservedObject private var textRegionStore = TextRegionStore.shared
     @Environment(\.dismiss) private var dismiss
     @State private var selectedTool: DrawingTool = .select
 
@@ -123,8 +125,10 @@ struct ScreenshotEditorView: View {
     @State private var backdropModel: BackdropFillModel = .solid(Color(nsColor: .windowBackgroundColor).opacity(0.8))
     @State private var backdropColor: Color = Color(nsColor: .windowBackgroundColor).opacity(0.8)
 
-    @State private var scrollWheelMonitor: Any?
-    @State private var escKeyMonitor: Any?
+    /// Event monitor token'ları bir class'ta tutulur, @State değeri olarak değil:
+    /// view hiyerarşiden söküldükten sonra yapılan @State yazımları etkisiz kalıyor,
+    /// bu da monitor → closure → view state → monitor döngüsünü kırılmaz bırakıyordu.
+    @State private var eventMonitors = EventMonitorBag()
 
     // Crop state
     @State private var cropRect: CGRect?
@@ -734,7 +738,7 @@ struct ScreenshotEditorView: View {
                 contentSize = size
             }
             .onAppear {
-                scrollWheelMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+                eventMonitors.add(NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
                     if event.modifierFlags.contains(.command) {
                         if let window = event.window,
                            contentSize.width > 0 && contentSize.height > 0 {
@@ -770,9 +774,9 @@ struct ScreenshotEditorView: View {
                         return nil
                     }
                     return event
-                }
+                })
 
-                escKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                eventMonitors.add(NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
                     guard !isEditingText else { return event }
 
                     // Arrow key nudging for selected annotation
@@ -794,7 +798,7 @@ struct ScreenshotEditorView: View {
                         return nil
                     }
                     return event
-                }
+                })
             }
             .onDisappear {
                 cleanupResources()
@@ -1873,7 +1877,7 @@ struct ScreenshotEditorView: View {
                     blurredImg.draw(in: flipped, from: .zero, operation: .sourceOver, fraction: 1.0)
                 }
             case .textOnly:
-                let textRects = TextRegionDetector.detectTextRegions(in: image, within: a.rect)
+                let textRects = TextRegionDetector.detectTextRegionsForExport(in: image, within: a.rect)
                 for textRect in textRects {
                     if let blurredImg = applyGaussianBlurFilter(to: image, in: textRect, radius: a.blurRadius) {
                         let flipped = flipRect(textRect)
@@ -1886,7 +1890,7 @@ struct ScreenshotEditorView: View {
                 NSColor(bgColor).setFill()
                 flipped.fill()
             case .textErase:
-                let textRects = TextRegionDetector.detectTextRegions(in: image, within: a.rect)
+                let textRects = TextRegionDetector.detectTextRegionsForExport(in: image, within: a.rect)
                 let bgColor = sampleBackgroundColor(in: a.rect)
                 for textRect in textRects {
                     let flipped = flipRect(textRect)
@@ -2237,7 +2241,7 @@ struct ScreenshotEditorView: View {
         let hint = settings.appLanguage
         Task {
             let recognizedText = await Task.detached(priority: .userInitiated) {
-                VisionOCR.recognizeText(in: cgImage, primaryHint: hint)
+                await VisionClient.text(cgImage, hint: hint)
             }.value
             isPerformingOCR = false
             guard snapshot === image, !recognizedText.isEmpty else { return }
@@ -2945,7 +2949,7 @@ struct ScreenshotEditorView: View {
         let result: Result<[SensitiveFinding], Error>
         if let cgImage = snapshot.storageCGImage {
             let scan = Task.detached(priority: .utility) {
-                try SensitiveScanner.scan(cgImage: cgImage, size: size, primaryHint: hint)
+                try await VisionClient.scan(cgImage, size: size, hint: hint)
             }
             result = await withTaskCancellationHandler {
                 await scan.result
@@ -3033,15 +3037,8 @@ extension ScreenshotEditorView {
         pendingExport = nil
         scannedImage = nil
         scanResult = nil
-        // Remove event monitors
-        if let monitor = scrollWheelMonitor {
-            NSEvent.removeMonitor(monitor)
-            scrollWheelMonitor = nil
-        }
-        if let monitor = escKeyMonitor {
-            NSEvent.removeMonitor(monitor)
-            escKeyMonitor = nil
-        }
+        // Remove event monitors (class mutation — always takes effect)
+        eventMonitors.removeAll()
         EyedropperLoupeController.shared.hide()
 
         // Clear undo history (holds strong references to old images/annotations)
@@ -3108,5 +3105,22 @@ extension ScreenshotEditorView {
               let index = viewModel.annotations.firstIndex(where: { $0.id == id }),
               index > 0 else { return }
         viewModel.annotations.swapAt(index, index - 1)
+    }
+}
+
+// MARK: - Event monitor storage
+
+/// Holds NSEvent monitor tokens by reference so they can be removed and
+/// released even after the view has left the hierarchy.
+private final class EventMonitorBag {
+    private var tokens: [Any] = []
+
+    func add(_ token: Any?) {
+        if let token { tokens.append(token) }
+    }
+
+    func removeAll() {
+        tokens.forEach { NSEvent.removeMonitor($0) }
+        tokens.removeAll()
     }
 }

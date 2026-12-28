@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import Combine
 
 // MARK: - Path Smoothing
 
@@ -102,7 +103,8 @@ func applyPixelateFilter(to sourceImage: NSImage, in rect: CGRect) -> NSImage? {
         height: rectInSource.height * pxScaleY
     )
 
-    let croppedImage = ciImage.cropped(to: ciRect)
+    // Clamped for the same reason as the blur: edge blocks stay opaque.
+    let croppedImage = ciImage.cropped(to: ciRect).clampedToExtent()
 
     guard let filter = CIFilter(name: "CIPixellate") else { return nil }
     filter.setValue(croppedImage, forKey: kCIInputImageKey)
@@ -113,10 +115,7 @@ func applyPixelateFilter(to sourceImage: NSImage, in rect: CGRect) -> NSImage? {
     guard let outputImage = filter.outputImage else { return nil }
     let clipped = outputImage.cropped(to: ciRect)
 
-    let rep = NSCIImageRep(ciImage: clipped)
-    let nsImage = NSImage(size: rectInSource.size)
-    nsImage.addRepresentation(rep)
-    return nsImage
+    return renderFilterRegion(clipped, rect: ciRect, sourceColorSpace: cgSource.colorSpace, size: rectInSource.size)
 }
 
 /// Apply CIGaussianBlur to a rectangular region of the source image
@@ -143,19 +142,49 @@ func applyGaussianBlurFilter(to sourceImage: NSImage, in rect: CGRect, radius: C
         height: rectInSource.height * pxScaleY
     )
 
-    let croppedImage = ciImage.cropped(to: ciRect)
+    // Clamped: near the edges the blur would otherwise average in the
+    // transparent space outside the region, leaving the edges half see-through
+    // so the sharp text underneath showed — on a one-line box, almost all of it.
+    let croppedImage = ciImage.cropped(to: ciRect).clampedToExtent()
 
     guard let filter = CIFilter(name: "CIGaussianBlur") else { return nil }
     filter.setValue(croppedImage, forKey: kCIInputImageKey)
-    filter.setValue(radius, forKey: kCIInputRadiusKey)
+    // The radius is in points, like everything else in the editor; on a
+    // Retina capture a point is two pixels, so the blur was half as strong.
+    filter.setValue(radius * max(pxScaleX, pxScaleY), forKey: kCIInputRadiusKey)
 
     guard let outputImage = filter.outputImage else { return nil }
     let clipped = outputImage.cropped(to: ciRect)
 
-    let rep = NSCIImageRep(ciImage: clipped)
-    let nsImage = NSImage(size: rectInSource.size)
-    nsImage.addRepresentation(rep)
-    return nsImage
+    return renderFilterRegion(clipped, rect: ciRect, sourceColorSpace: cgSource.colorSpace, size: rectInSource.size)
+}
+
+// MARK: - Region filter rendering
+
+/// One context for the editor's region filters (blur, pixelate).
+private let editorFilterContext = CIContext(options: [.cacheIntermediates: false])
+
+/// Render the filtered region to real pixels now.
+///
+/// These used to return an NSImage holding an NSCIImageRep, which Core Image
+/// renders only when — and into whatever context — it is finally drawn. On
+/// screen that worked, but inside Apply's lockFocus snapshot it sometimes
+/// drew nothing, so a blur or pixelation vanished from the image on Apply.
+/// A CGImage draws the same everywhere.
+private func renderFilterRegion(_ image: CIImage, rect: CGRect,
+                                sourceColorSpace: CGColorSpace?, size: CGSize) -> NSImage? {
+    let space: CGColorSpace
+    if let source = sourceColorSpace, source.model == .rgb {
+        space = source
+    } else if let srgb = CGColorSpace(name: CGColorSpace.sRGB) {
+        space = srgb
+    } else {
+        return nil
+    }
+    guard let cgImage = editorFilterContext.createCGImage(image, from: rect, format: .RGBA8, colorSpace: space) else {
+        return nil
+    }
+    return NSImage(cgImage: cgImage, size: size)
 }
 
 // MARK: - Pattern Tile
@@ -1018,42 +1047,88 @@ struct ExportAccessoryView: View {
 
 // MARK: - Text Detection for Blur/Erase
 
-import Vision
+/// Text boxes for each editor image, detected once and reused on every redraw.
+///
+/// Detection used to run a full Vision text request inside the canvas draw
+/// closure — on the main thread, for every frame — and it loaded the Vision
+/// model into the menu bar process. Now it runs once per image in the
+/// ClippyVision service and the canvas only reads the cached boxes.
+final class TextRegionStore: ObservableObject {
+    static let shared = TextRegionStore()
+
+    private struct Entry {
+        weak var image: NSImage?
+        var boxes: [CGRect]?   // nil while detection is in flight
+    }
+    private var entries: [Entry] = []
+
+    /// Cached boxes, or nil if they aren't ready yet (detection is started and
+    /// views observing this store redraw once it finishes).
+    func boxes(for image: NSImage) -> [CGRect]? {
+        entries.removeAll { $0.image == nil }
+        if let entry = entries.first(where: { $0.image === image }) { return entry.boxes }
+        guard let cgImage = image.storageBitmapRep?.cgImage else { return [] }
+        entries.append(Entry(image: image, boxes: nil))
+        if entries.count > 4 { entries.removeFirst() }
+        let scale = Self.pointsPerPixel(image: image, cgImage: cgImage)
+        Task { [weak self, weak image] in
+            let pixelBoxes = await VisionClient.textBoxes(cgImage)
+            guard let self, let image,
+                  let index = self.entries.firstIndex(where: { $0.image === image }) else { return }
+            self.entries[index].boxes = Self.scaled(pixelBoxes, by: scale)
+            self.objectWillChange.send()
+        }
+        return nil
+    }
+
+    /// Export can't wait for a redraw: a text blur missing from the saved file
+    /// would look applied in the editor and be gone from what gets shared.
+    /// Normally the boxes are already cached by the time you export; if not,
+    /// they are computed here, synchronously.
+    func boxesNow(for image: NSImage) -> [CGRect] {
+        if let boxes = entries.first(where: { $0.image === image })?.boxes { return boxes }
+        guard let cgImage = image.storageBitmapRep?.cgImage else { return [] }
+        let boxes = Self.scaled(VisionInput.textBoxes(in: cgImage),
+                                by: Self.pointsPerPixel(image: image, cgImage: cgImage))
+        if let index = entries.firstIndex(where: { $0.image === image }) {
+            entries[index].boxes = boxes
+        } else {
+            entries.append(Entry(image: image, boxes: boxes))
+        }
+        return boxes
+    }
+
+    // Vision reports boxes in the pixels of the CGImage, but annotation rects
+    // (and applyGaussianBlurFilter) use the NSImage's point size. A Retina
+    // capture has twice as many pixels as points, so unscaled boxes landed
+    // at double their position and the text blur missed the text on Apply.
+    private static func pointsPerPixel(image: NSImage, cgImage: CGImage) -> CGSize {
+        guard cgImage.width > 0, cgImage.height > 0,
+              image.size.width > 0, image.size.height > 0 else { return CGSize(width: 1, height: 1) }
+        return CGSize(width: image.size.width / CGFloat(cgImage.width),
+                      height: image.size.height / CGFloat(cgImage.height))
+    }
+
+    private static func scaled(_ boxes: [CGRect], by scale: CGSize) -> [CGRect] {
+        boxes.map { CGRect(x: $0.minX * scale.width, y: $0.minY * scale.height,
+                           width: $0.width * scale.width, height: $0.height * scale.height) }
+    }
+}
 
 struct TextRegionDetector {
-    /// Detect text bounding boxes within a region of an image.
-    /// Returns rects in image coordinates (origin top-left).
+    /// Drawing path — never blocks. Empty until the image's boxes are ready.
+    /// Returns rects in the image's point coordinates (origin top-left),
+    /// the same space as annotation rects.
     static func detectTextRegions(in image: NSImage, within region: CGRect) -> [CGRect] {
-        guard let bitmap = image.storageBitmapRep,
-              let cgImage = bitmap.cgImage else { return [] }
+        clip(TextRegionStore.shared.boxes(for: image) ?? [], to: region)
+    }
 
-        let imageWidth = CGFloat(cgImage.width)
-        let imageHeight = CGFloat(cgImage.height)
+    /// Export path — always complete.
+    static func detectTextRegionsForExport(in image: NSImage, within region: CGRect) -> [CGRect] {
+        clip(TextRegionStore.shared.boxesNow(for: image), to: region)
+    }
 
-        var textRects: [CGRect] = []
-        let request = VNRecognizeTextRequest { request, _ in
-            guard let observations = request.results as? [VNRecognizedTextObservation] else { return }
-            for observation in observations {
-                // VNRecognizedTextObservation.boundingBox is in normalized coords (origin bottom-left)
-                let box = observation.boundingBox
-                let imgRect = CGRect(
-                    x: box.origin.x * imageWidth,
-                    y: (1 - box.origin.y - box.height) * imageHeight,
-                    width: box.width * imageWidth,
-                    height: box.height * imageHeight
-                )
-                // Only include if it intersects with the region
-                if imgRect.intersects(region) {
-                    textRects.append(imgRect.intersection(region))
-                }
-            }
-        }
-        request.recognitionLevel = .fast
-        request.usesLanguageCorrection = false
-
-        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-        try? handler.perform([request])
-
-        return textRects
+    private static func clip(_ boxes: [CGRect], to region: CGRect) -> [CGRect] {
+        boxes.filter { $0.intersects(region) }.map { $0.intersection(region) }
     }
 }
