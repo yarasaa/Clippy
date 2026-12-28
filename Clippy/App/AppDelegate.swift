@@ -340,8 +340,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func systemDidWake(notification: NSNotification) {
-
-        clipboardMonitor?.stopMonitoring()
+        // ContinuousClock resumes across sleep. Only start a missing loop
+        // so a wake never cancels an in-flight image write or queued OCR.
         clipboardMonitor?.startMonitoring()
 
         keywordManager?.stopMonitoring()
